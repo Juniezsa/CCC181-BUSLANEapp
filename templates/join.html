@@ -1,8 +1,165 @@
 {% extends "base.html" %}
-
-{% block title %}Join the queue · BUSLANE{% endblock %}
+{% block title %}Join the queue · YourApp{% endblock %}
 
 {% block content %}
-  <h1>Join the queue</h1>
-  <p>The sign-up form is coming soon.</p>
+{% set e = errors or {} %}
+<h1 class="h2 fw-bold">Join Bus Queue</h1>
+<p class="mb-4">Fill in your passenger and trip details to reserve your place in line and get a queue ticket.</p>
+
+<form method="post" action="{{ url_for('join') }}" novalidate id="join-form">
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+
+      <div class="card border-dark border-2 mb-4">
+        <div class="card-body">
+          <h2 class="h4 fw-bold text-body mb-3">Passenger Information</h2>
+
+          <div class="mb-3">
+            <label for="name" class="form-label">Name <span class="text-danger">*</span></label>
+            <input id="name" name="name" type="text" autocomplete="name" required
+                   class="form-control {{ 'is-invalid' if e.name }}"
+                   value="{{ form.get('name', '') }}">
+            {% if e.name %}<div class="invalid-feedback">{{ e.name }}</div>{% endif %}
+          </div>
+
+          <div>
+            <label for="phone" class="form-label">Phone Number <span class="text-danger">*</span></label>
+            <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel"
+                   placeholder="09XXXXXXXXX" required
+                   class="form-control {{ 'is-invalid' if e.phone }}"
+                   value="{{ form.get('phone', '') }}">
+            {% if e.phone %}<div class="invalid-feedback">{{ e.phone }}</div>{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="card border-dark border-2">
+        <div class="card-body">
+          <h2 class="h4 fw-bold text-body mb-3">Bus Information</h2>
+
+          <div class="row g-3">
+            <div class="col-12"><span class="form-label d-block mb-0">Trip <span class="text-danger">*</span></span></div>
+
+            <div class="col-6">
+              <label for="origin" class="form-label small text-body-secondary">From</label>
+              <select id="origin" name="origin" required
+                      class="form-select {{ 'is-invalid' if e.origin }}">
+                <option value="">Choose…</option>
+                {% for l in locations %}
+                  <option value="{{ l }}" {% if form.get('origin') == l %}selected{% endif %}>{{ l }}</option>
+                {% endfor %}
+              </select>
+              {% if e.origin %}<div class="invalid-feedback">{{ e.origin }}</div>{% endif %}
+            </div>
+
+            <div class="col-6">
+              <label for="destination" class="form-label small text-body-secondary">To</label>
+              <select id="destination" name="destination" required
+                      class="form-select {{ 'is-invalid' if e.destination }}">
+                <option value="">Choose…</option>
+                {% for l in locations %}
+                  <option value="{{ l }}" {% if form.get('destination') == l %}selected{% endif %}>{{ l }}</option>
+                {% endfor %}
+              </select>
+              {% if e.destination %}<div class="invalid-feedback">{{ e.destination }}</div>{% endif %}
+            </div>
+
+            <div class="col-6">
+              <label for="bus_type" class="form-label">Bus <span class="text-danger">*</span></label>
+              <select id="bus_type" name="bus_type" required
+                      class="form-select {{ 'is-invalid' if e.bus_type }}">
+                <option value="">Choose…</option>
+                {% for b in bus_kinds %}
+                  <option value="{{ b }}" {% if form.get('bus_type') == b %}selected{% endif %}>{{ b }}</option>
+                {% endfor %}
+              </select>
+              {% if e.bus_type %}<div class="invalid-feedback">{{ e.bus_type }}</div>{% endif %}
+            </div>
+
+            <div class="col-6">
+              <label for="trips" class="form-label">Stops <span class="text-danger">*</span></label>
+              <select id="trips" name="trips" required
+                      class="form-select {{ 'is-invalid' if e.trips }}">
+                <option value="">Choose…</option>
+                {% for t in stop_types %}
+                  <option value="{{ t }}" {% if form.get('trips') == t %}selected{% endif %}>{{ t }}</option>
+                {% endfor %}
+              </select>
+              {% if e.trips %}<div class="invalid-feedback">{{ e.trips }}</div>{% endif %}
+            </div>
+
+            <div class="col-12">
+              <label for="passenger_type" class="form-label">Passenger <span class="text-danger">*</span></label>
+              <select id="passenger_type" name="passenger_type" required
+                      class="form-select {{ 'is-invalid' if e.passenger_type }}">
+                <option value="">Choose…</option>
+                {% for p in passenger_types %}
+                  <option value="{{ p }}" {% if form.get('passenger_type') == p %}selected{% endif %}>{{ p }}</option>
+                {% endfor %}
+              </select>
+              {% if e.passenger_type %}<div class="invalid-feedback">{{ e.passenger_type }}</div>{% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-5">
+      <div class="card border-dark border-2 mb-3">
+        <div class="card-body">
+          <h2 class="h4 fw-bold text-body">Ticket Summary</h2>
+          <p class="small mb-3">Please check carefully the information you have input to ensure a smooth procedure during boarding.</p>
+
+          <dl class="summary-list mb-0">
+            <dt>Name</dt>         <dd id="s-name">—</dd>
+            <dt>Phone Number</dt> <dd id="s-phone">—</dd>
+            <dt>Trip</dt>
+            <dd class="summary-trip">
+                <span class="trip-part"><small>From</small> <span id="s-origin">—</span></span>
+                <span class="trip-part"><small>To</small> <span id="s-destination">—</span></span>
+            </dd>
+            <dt>Bus</dt>          <dd id="s-bus">—</dd>
+            <dt>Passenger</dt>    <dd id="s-passenger">—</dd>
+            <dt>Priority</dt>     <dd id="s-priority">—</dd>
+            </dl>
+        </div>
+      </div>
+
+      <div class="alert alert-secondary small" role="note">
+        If chosen PWD, Senior Citizen, or Student, show ID upon handing of ticket to avail the discount.
+      </div>
+
+      <button type="submit" class="btn btn-secondary btn-lg w-100 rounded-pill">Get Ticket</button>
+    </div>
+
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const form = document.getElementById("join-form");
+  const PRIORITY = ["Senior Citizen", "PWD"];
+
+  function show(id, value) {
+    document.getElementById(id).textContent = value || "—";
+  }
+
+  function update() {
+    const v = name => form.elements[name].value.trim();
+    show("s-name", v("name"));
+    show("s-phone", v("phone"));
+    show("s-origin", v("origin"));
+    show("s-destination", v("destination"));
+    show("s-bus", v("bus_type") && v("trips") ? v("bus_type") + " | " + v("trips")
+                                              : v("bus_type") || v("trips"));
+    show("s-passenger", v("passenger_type"));
+    show("s-priority", v("passenger_type")
+         ? (PRIORITY.includes(v("passenger_type")) ? "Priority" : "Non-Priority") : "");
+  }
+
+  form.addEventListener("input", update);
+  form.addEventListener("change", update);
+  update();
+</script>
 {% endblock %}
