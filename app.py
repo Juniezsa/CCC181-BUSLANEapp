@@ -6,6 +6,7 @@ then open http://127.0.0.1:5000
 """
 import re 
 from flask import Flask, abort, flash, redirect, render_template, request, url_for
+from datetime import datetime
 
 app = Flask(__name__)
 app.secret_key = "dev-only-change-me" 
@@ -21,46 +22,61 @@ BUS_TYPE = [
     {"id": 1, "bus_type": "Air Con", "trips": "Non-Stop", "capacity": 45},
     {"id": 2, "bus_type": "Air Con", "trips": "Regular Trip", "capacity": 45},
     {"id": 3, "bus_type": "Non-Aircon", "trips": "Regular Trip", "capacity": 30},
-    {"id": 3, "bus_type": "Non-Aircon", "trips": "5 Stops", "capacity": 30},
+    {"id": 4, "bus_type": "Non-Aircon", "trips": "5 Stops", "capacity": 30},
 ]
 
-# Status: Waiting, On-Board, In Route, Arrived
+# Status: waiting, On-Board, In Route, arrived
 TICKETS = [
     {"number": 1, "name": "Denice Agoncillo", "service_id": 1, "departure_time": "04:00 AM",
      "origin": "CDO", "destination": "Iligan",
-     "passenger_type": "Student", "priority": False, "status": "Arrived"},
+     "passenger_type": "Student", "priority": False, "status": "arrived"},
     {"number": 2, "name": "Mark Johnson", "service_id": 1, "departure_time": "04:00 AM",
      "origin": "CDO", "destination": "Iligan",
-     "passenger_type": "PWD", "priority": True, "status": "Arrived"},
+     "passenger_type": "PWD", "priority": True, "status": "arrived"},
     {"number": 3, "name": "John Doe", "service_id": 2, "departure_time": "09:00 AM",
      "origin": "CDO", "destination": "Iligan",
      "passenger_type": "Regular", "priority": False, "status": "On-Board"},
     {"number": 4, "name": "Jane Smith", "service_id": 3, "departure_time": "10:00 AM",
      "origin": "CDO", "destination": "Iligan",
-     "passenger_type": "Senior Citizen", "priority": True, "status": "Waiting"},
+     "passenger_type": "Senior Citizen", "priority": True, "status": "waiting"},
 ]
 
 def form_options():
-    """Lists the join form needs for its dropdowns."""
     return dict(locations = LOCATIONS, bus_kinds = BUS_KINDS,
                 stop_types = STOP_TYPES, passenger_types = PASSENGER_TYPES)
 
+def now_label():
+    return datetime.now().strftime("%I:%M %p").lstrip("0")
+
 @app.route("/")
 def index():
-    # render_template looks inside the templates/ folder and passes
-    # keyword arguments to the template as variables.
     return render_template("index.html")
 
-
-@app.route("/queue/<int:ticket_id>")
+@app.get("/queue/<int:ticket_id>")
 def ticket(ticket_id):
-    # <int:ticket_id> only matches numbers, so /queue/abc returns 404.
-    return render_template("ticket.html", ticket_id=ticket_id)
+    t = next((t for t in TICKETS if t["number"] == ticket_id), None)
+    if t is None:
+        abort(404)
+    ahead = [x for x in TICKETS
+             if x["service_id"] == t["service_id"]
+             and x["status"] == "waiting"
+             and x["number"] < t["number"]]
+    service = next(s for s in BUS_TYPE if s["id"] == t["service_id"])
+    return render_template("ticket.html", ticket=t, service=service, ahead=len(ahead))
 
+
+@app.post("/queue/<int:ticket_id>/leave")
+def leave_queue(ticket_id):
+    t = next((t for t in TICKETS if t["number"] == ticket_id), None)
+    if t is None:
+        abort(404)
+    t["status"] = "left"
+    t["updated"] = now_label()
+    flash(f"You left the queue. Ticket #{ticket_id} is cancelled.", "info")
+    return redirect(url_for("index"))
 
 @app.route("/hello")
 def hello():
-    # The plain-string version from the Routes slide.
     return "Hello, CCC181!"
 
 @app.get("/join")
@@ -110,7 +126,8 @@ def join():
                     "service_id": service["id"], "origin": origin,
                     "destination": destination, "passenger_type": passenger_type,
                     "priority": passenger_type in PRIORITY_TYPES,
-                    "status": "Waiting"})
+                    "status": "waiting",
+                    "updated": now_label()})   
     flash(f"You joined the queue. Your ticket is #{number}.", "success")
     return redirect(url_for("ticket", ticket_id=number))
 

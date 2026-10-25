@@ -1,9 +1,124 @@
 {% extends "base.html" %}
 
-{% block title %}Ticket #{{ ticket_id }} · BUSLANE{% endblock %}
+{% block title %}Ticket #{{ ticket.number }} · BUSLANE{% endblock %}
 
 {% block content %}
-  <h2>Ticket #{{ ticket_id }}</h2>
-  <p>This page was built from the URL <code>/queue/{{ ticket_id }}</code>.</p>
-  <p><a href="{{ url_for('index') }}">&larr; Back to the queue</a></p>
+{% set badge = {'waiting': 'warning', 'on-board': 'primary', 'in route': 'info',
+                'arrived': 'success', 'left': 'secondary'} %}
+
+<h1 class="h5 text-center fw-normal mb-2">Ticket details</h1>
+
+<div class="ticket-card card border-dark border-2 mx-auto">
+  <div class="card-body px-4">
+
+    <h2 class="ticket-title h3 fw-bold text-center text-body pb-1 mb-3">Ticket</h2>
+    <p class="ticket-number text-center fw-bold mb-3"># {{ ticket.number }}</p>
+
+    <div id="live-status" aria-live="polite">
+      <div class="text-center mb-3">
+        <div class="small">Status</div>
+        <span id="status-badge"
+              class="badge rounded-pill text-uppercase px-4 text-bg-{{ badge.get(ticket.status, 'secondary') }}">
+          {{ ticket.status }}
+        </span>
+      </div>
+
+      <hr class="ticket-rule">
+      <p class="text-center small mb-2">Updated {{ ticket.updated or '—' }}</p>
+
+      <div class="ticket-notice rounded-3 p-3 small">
+        <p id="position-text" class="mb-1">
+          <strong>Position:</strong>
+          {% if ticket.status == 'waiting' %}
+            {% if ahead == 0 %}You're next!
+            {% elif ahead == 1 %}1 person ahead of you
+            {% else %}{{ ahead }} people ahead of you{% endif %}
+          {% else %}
+            {{ ticket.status|capitalize }}
+          {% endif %}
+        </p>
+        <p class="mb-0">
+          {% if ticket.status == 'waiting' %}Please wait for its boarding call.
+          {% elif ticket.status == 'left' %}This ticket has been cancelled.
+          {% endif %}
+        </p>
+      </div>
+    </div>
+
+    <hr class="ticket-rule">
+
+    <div class="mb-2">
+      <div class="small">Trip</div>
+      <div class="d-flex gap-2">
+        <span class="t-pill flex-fill">{{ ticket.origin }}</span>
+        <span class="t-pill flex-fill">{{ ticket.destination }}</span>
+      </div>
+    </div>
+
+    <div class="d-flex gap-2 mb-2">
+      <div class="flex-fill">
+        <div class="small">Est. Boarding Time</div>
+        <span class="t-pill">{{ ticket.boarding_time or '—' }}</span>
+      </div>
+      <div class="flex-fill">
+        <div class="small">Departure Time</div>
+        <span class="t-pill">{{ ticket.departure_time or '—' }}</span>
+      </div>
+    </div>
+
+    <div class="mb-2">
+      <div class="small">Bus</div>
+      <span class="t-pill">{{ service.bus_type }} | {{ service.trips }}</span>
+    </div>
+
+    <div class="mb-3">
+      <div class="small">Passenger</div>
+      <div class="d-flex gap-2">
+        <span class="t-pill flex-fill">{{ ticket.passenger_type }}</span>
+        <span class="t-pill">{{ 'Priority' if ticket.priority else 'Non-Priority' }}</span>
+      </div>
+    </div>
+
+    <hr class="ticket-rule">
+
+    <div>
+      <div class="small">Name</div>
+      <span class="t-pill">{{ ticket.name }}</span>
+    </div>
+
+  </div>
+</div>
+
+<div class="ticket-actions mx-auto mt-2 d-flex gap-2">
+  <a class="btn btn-outline-dark rounded-pill flex-fill" href="{{ url_for('index') }}">Return to home</a>
+  {% if ticket.status == 'waiting' %}
+    <button type="button" class="btn btn-dark rounded-pill flex-fill"
+            data-bs-toggle="modal" data-bs-target="#leaveModal">Leave Queue</button>
+  {% endif %}
+</div>
+
+<div>
+    {% if ticket.status == 'waiting' %}
+    <div class="modal fade" id="leaveModal" tabindex="-1"
+        aria-labelledby="leaveModalLabel" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 class="modal-title h5" id="leaveModalLabel">Leave the queue?</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            Ticket #{{ ticket.number }} will be cancelled and you will lose your place in line.
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal">Stay in queue</button>
+            <form method="post" action="{{ url_for('leave_queue', ticket_id=ticket.number) }}">
+              <button type="submit" class="btn btn-danger">Yes, leave</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %} 
+</div>
 {% endblock %}
