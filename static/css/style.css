@@ -64,6 +64,7 @@ code { background: #ECE8DE; padding: 0 0.3rem; border-radius: 4px; }
     gap: 1.5rem;
   }
 }
+
 /* Ticket */
 .ticket-card, .ticket-actions { max-width: 24rem; }
 .ticket-card .card-body { padding-top: 0.75rem; padding-bottom: 0.75rem; }
@@ -83,3 +84,22 @@ code { background: #ECE8DE; padding: 0 0.3rem; border-radius: 4px; }
   min-height: 1.6rem;
   font-size: 0.85rem;
 }
+
+/* Satff Dashboard */
+.stat-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 100%;
+  background: #fff;
+  border: 2px solid #000;
+  border-radius: 0.5rem;
+  padding: 0.5rem 0.75rem;
+}
+.queue-scroll {
+  max-height: 26rem;
+  overflow: auto;
+  border: 2px solid #000;
+  border-radius: 0.5rem;
+}
+.queue-scroll thead th { position: sticky; top: 0; background: #fff; z-index: 1; }

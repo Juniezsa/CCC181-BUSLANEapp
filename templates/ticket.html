@@ -3,8 +3,9 @@
 {% block title %}Ticket #{{ ticket.number }} · BUSLANE{% endblock %}
 
 {% block content %}
-{% set badge = {'waiting': 'warning', 'on-board': 'primary', 'in route': 'info',
-                'arrived': 'success', 'left': 'secondary'} %}
+{% set badge = {'waiting': 'warning', 'called': 'info', 'on-board': 'primary',
+                'in route': 'info', 'arrived': 'success', 'left': 'secondary',
+                'no-show': 'danger'} %}
 
 <h1 class="h5 text-center fw-normal mb-2">Ticket details</h1>
 
@@ -31,17 +32,21 @@
           <strong>Position:</strong>
           {% if ticket.status == 'waiting' %}
             {% if ahead == 0 %}You're next!
-            {% elif ahead == 1 %}1 person ahead of you
-            {% else %}{{ ahead }} people ahead of you{% endif %}
+            {% else %}{{ position|ordinal }} in line · {{ ahead }} {{ 'person' if ahead == 1 else 'people' }} ahead
+            {% endif %}
           {% else %}
             {{ ticket.status|capitalize }}
           {% endif %}
         </p>
-        <p class="mb-0">
+        <div class="mb-0">
+          {% if ticket.notified and ticket.status == 'waiting' %}
+            <p class="mb-1"><strong>Announcement:</strong> Boarding is starting soon. Please be ready. ({{ ticket.notified }})</p>
+          {% endif %}
           {% if ticket.status == 'waiting' %}Please wait for its boarding call.
+          {% elif ticket.status == 'called' %}You have been called. Please proceed to boarding.
           {% elif ticket.status == 'left' %}This ticket has been cancelled.
           {% endif %}
-        </p>
+        </div>
       </div>
     </div>
 

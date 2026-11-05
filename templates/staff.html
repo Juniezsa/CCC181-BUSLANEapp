@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Staff dashboard · BUSLANE{% endblock %}
+
+{% block content %}
+{% macro hidden(args) %}
+  {% for k, v in args.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+{% endmacro %}
+
+<form id="call-next" method="post" action="{{ url_for('staff_call_next') }}">{{ hidden(args) }}</form>
+<form id="notify-all" method="post" action="{{ url_for('staff_notify_all') }}">{{ hidden(args) }}</form>
+
+<form method="get" id="filters">
+
+  <div class="card border-dark border-2 mb-3">
+    <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+        <h1 class="h3 fw-bold mb-0">Bus Information
+            <small class="fs-6 fw-normal ms-2">Updated {{ updated }}</small>
+        </h1>
+        <button type="submit" form="notify-all" class="btn btn-dark"
+                {% if not waiting %}disabled{% endif %}>Notify All Passengers</button>
+        </div>
+
+      <div class="row g-3 align-items-end">
+        <div class="col-12 col-md-4">
+          <label for="service_id" class="form-label small mb-0">Type</label>
+          <select id="service_id" name="service_id" class="form-select form-select-lg fw-bold"
+                  onchange="this.form.submit()">
+            {% for s in services %}
+              <option value="{{ s.id }}" {% if s.id == service.id %}selected{% endif %}>
+                {{ s.bus_type }} | {{ s.trips }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-6 col-md-2">
+          <label for="origin" class="form-label small mb-0">From</label>
+          <select id="origin" name="origin" class="form-select form-select-lg fw-bold"
+                  onchange="this.form.submit()">
+            <option value="">All</option>
+            {% for l in locations %}
+              <option value="{{ l }}" {% if args.get('origin') == l %}selected{% endif %}>{{ l }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-6 col-md-2">
+          <label for="destination" class="form-label small mb-0">To</label>
+          <select id="destination" name="destination" class="form-select form-select-lg fw-bold"
+                  onchange="this.form.submit()">
+            <option value="">All</option>
+            {% for l in locations %}
+              <option value="{{ l }}" {% if args.get('destination') == l %}selected{% endif %}>{{ l }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="col-12 col-md-4 text-md-end">
+          <div class="small">Status</div>
+          <div class="h2 fw-bold mb-0">{{ bus_status }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-2 mb-3">
+    <div class="col-12 col-lg-4">
+      <div class="input-group h-100">
+        <input type="search" name="q" class="form-control border-dark border-2"
+               placeholder="Search name or ticket #" aria-label="Search passengers"
+               value="{{ args.get('q', '') }}">
+        <button class="btn btn-outline-dark border-2" type="submit">Search</button>
+      </div>
+    </div>
+    <div class="col-6 col-lg">
+      <div class="stat-box"><span>Boarded:</span><strong>{{ boarded }} / {{ service.capacity }}</strong></div>
+    </div>
+    <div class="col-6 col-lg">
+      <div class="stat-box"><span>Seats Left:</span><strong>{{ seats_left }}</strong></div>
+    </div>
+    <div class="col-6 col-lg">
+      <div class="stat-box"><span>Waiting:</span><strong>{{ waiting }}</strong></div>
+    </div>
+    <div class="col-6 col-lg-2 d-grid">
+      <button type="submit" form="call-next" class="btn btn-dark"
+              {% if not waiting %}disabled{% endif %}>CALL Next</button>
+    </div>
+  </div>
+</form>
+
+{% if queue %}
+<div class="table-responsive queue-scroll">
+  <table class="table table-bordered align-middle text-center mb-0">
+    <caption class="visually-hidden">Passengers waiting or called, in boarding order. Priority passengers come first.</caption>
+    <thead>
+      <tr>
+        <th scope="col">Ticket</th>
+        <th scope="col">Name</th>
+        <th scope="col">Passenger</th>
+        <th scope="col">Priority</th>
+        <th scope="col">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for t in queue %}
+      <tr class="{{ 'table-active' if loop.first }}">
+        <th scope="row"># {{ t.number }}</th>
+        <td class="text-start fw-semibold">
+          {{ t.name }}
+          {% if t.status == 'called' %}<span class="badge text-bg-info">Called</span>{% endif %}
+        </td>
+        <td><span class="badge rounded-pill text-bg-secondary px-3">{{ t.passenger_type }}</span></td>
+        <td>{% if t.priority %}<strong>PRIORITY</strong>{% else %}<small>Non-Priority</small>{% endif %}</td>
+        <td class="text-nowrap">
+          <form method="post" class="d-inline"
+                action="{{ url_for('staff_action', ticket_id=t.number, action='board') }}">
+            {{ hidden(args) }}
+            <button type="submit" class="btn btn-sm btn-dark"
+                    aria-label="Mark ticket {{ t.number }} as boarded">Boarded</button>
+          </form>
+          <form method="post" class="d-inline"
+                action="{{ url_for('staff_action', ticket_id=t.number, action='no-show') }}">
+            {{ hidden(args) }}
+            <button type="submit" class="btn btn-sm btn-outline-dark"
+                    aria-label="Mark ticket {{ t.number }} as no-show">No-Show</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+  <div class="alert alert-light border text-center">
+    No one is waiting for this bus right now. New tickets will show up here.
+  </div>
+{% endif %}
+{% endblock %}
