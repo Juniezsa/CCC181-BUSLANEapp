@@ -25,7 +25,7 @@
       </div>
 
       <hr class="ticket-rule">
-      <p class="text-center small mb-2">Updated {{ ticket.updated or '—' }}</p>
+      <p id="updated-text" class="text-center small mb-2">Updated {{ ticket.updated or '—' }}</p>
 
       <div class="ticket-notice rounded-3 p-3 small">
         <p id="position-text" class="mb-1">
@@ -38,10 +38,12 @@
             {{ ticket.status|capitalize }}
           {% endif %}
         </p>
-        <div class="mb-0">
-          {% if ticket.notified and ticket.status == 'waiting' %}
-            <p class="mb-1"><strong>Announcement:</strong> Boarding is starting soon. Please be ready. ({{ ticket.notified }})</p>
-          {% endif %}
+        <p id="announcement" class="mb-1"
+          {% if not (ticket.notified and ticket.status == 'waiting') %}hidden{% endif %}>
+          <strong>Announcement:</strong> Boarding is starting soon. Please be ready.
+          (<span id="notified-time">{{ ticket.notified }}</span>)
+        </p>
+        <div id="status-note" class="mb-0">
           {% if ticket.status == 'waiting' %}Please wait for its boarding call.
           {% elif ticket.status == 'called' %}You have been called. Please proceed to boarding.
           {% elif ticket.status == 'left' %}This ticket has been cancelled.
@@ -97,8 +99,8 @@
 <div class="ticket-actions mx-auto mt-2 d-flex gap-2">
   <a class="btn btn-outline-dark rounded-pill flex-fill" href="{{ url_for('index') }}">Return to home</a>
   {% if ticket.status == 'waiting' %}
-    <button type="button" class="btn btn-dark rounded-pill flex-fill"
-            data-bs-toggle="modal" data-bs-target="#leaveModal">Leave Queue</button>
+    <button id="leave-btn" type="button" class="btn btn-dark rounded-pill flex-fill"
+        data-bs-toggle="modal" data-bs-target="#leaveModal">Leave Queue</button>
   {% endif %}
 </div>
 
@@ -126,4 +128,74 @@
     </div>
     {% endif %} 
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const statusUrl = "{{ url_for('ticket_status', ticket_id=ticket.number) }}";
+  const BADGE = {
+    "waiting": "warning", "called": "info", "on-board": "primary",
+    "in route": "info", "arrived": "success", "left": "secondary", "no-show": "danger"
+  };
+  const NOTES = {
+    "waiting": "Please wait for its boarding call.",
+    "called": "You have been called. Please proceed to boarding.",
+    "left": "This ticket has been cancelled."
+  };
+
+  function ordinal(n) {
+    const s = ["th", "st", "nd", "rd"], v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  }
+
+  let last = "";  
+  async function refreshStatus() {
+    try {
+      const res = await fetch(statusUrl);
+      if (!res.ok) return;
+      const data = await res.json();
+
+      const key = JSON.stringify(data);
+      if (key === last) return; 
+      last = key;
+
+      const ann = document.getElementById("announcement");
+      if (data.status === "waiting" && data.notified) {
+        document.getElementById("notified-time").textContent = data.notified;
+        ann.hidden = false;
+      } else {
+        ann.hidden = true;
+      }
+
+      const leaveBtn = document.getElementById("leave-btn");
+      if (leaveBtn && data.status !== "waiting") leaveBtn.hidden = true;
+
+      const badge = document.getElementById("status-badge");
+      badge.textContent = data.status;
+      badge.className = "badge rounded-pill text-uppercase px-4 text-bg-" +
+                        (BADGE[data.status] || "secondary");
+
+      const pos = document.getElementById("position-text");
+      let text;
+      if (data.status !== "waiting") {
+        text = data.status.charAt(0).toUpperCase() + data.status.slice(1);
+      } else if (data.ahead === 0) {
+        text = "You're next!";
+      } else {
+        text = ordinal(data.ahead + 1) + " in line · " + data.ahead + " " +
+               (data.ahead === 1 ? "person" : "people") + " ahead";
+      }
+      pos.innerHTML = "<strong>Position:</strong> ";
+      pos.append(text);
+
+      document.getElementById("status-note").textContent = NOTES[data.status] || "";
+      if (data.updated) {
+        document.getElementById("updated-text").textContent = "Updated " + data.updated;
+      }
+    } catch (err) {
+      console.warn("Could not refresh status", err);
+    }
+  }
+  setInterval(refreshStatus, 10000);
+</script>
 {% endblock %}

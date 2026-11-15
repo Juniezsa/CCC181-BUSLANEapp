@@ -113,6 +113,17 @@ def ticket(ticket_id):
     return render_template("ticket.html", ticket=t, service=service,
                            ahead=ahead, position=position)
 
+@app.get("/queue/<int:ticket_id>/status.json")
+def ticket_status(ticket_id):
+    t = next((t for t in TICKETS if t["number"] == ticket_id), None)
+    if t is None:
+        abort(404)
+    ahead = 0
+    if t["status"] == "waiting":
+        ahead = waiting_line(t["service_id"]).index(t)
+    return {"status": t["status"], "ahead": ahead,
+            "updated": t.get("updated"), "notified": t.get("notified")}
+
 @app.post("/queue/<int:ticket_id>/leave")
 def leave_queue(ticket_id):
     t = next((t for t in TICKETS if t["number"] == ticket_id), None)
@@ -134,10 +145,6 @@ def my_tickets():
 @app.route("/queue")
 def queue_board():
     return "Queue coming soon"
-
-@app.route("/hello")
-def hello():
-    return "Hello, CCC181!"
 
 #join Form
 @app.get("/join")

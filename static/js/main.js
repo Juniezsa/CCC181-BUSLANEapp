@@ -1,2 +1,15 @@
-// Served at /static/js/main.js and linked from templates/base.html.
-console.log("BUSLANE starter app loaded");
+const joinForm = document.getElementById("join-form");
+if (joinForm) {
+    const button = joinForm.querySelector("button[type=submit]");
+    const originalText = button.textContent;
+
+    joinForm.addEventListener("submit", () => {
+        button.disabled = true;
+        button.textContent = "Getting your ticket…";
+    });
+
+    window.addEventListener("pageshow", () => {
+        button.disabled = false;
+        button.textContent = originalText;
+    });
+}
