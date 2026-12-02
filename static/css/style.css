@@ -65,6 +65,7 @@ code { background: #ECE8DE; padding: 0 0.3rem; border-radius: 4px; }
   }
 }
 
+
 /* Ticket */
 .ticket-card, .ticket-actions { max-width: 24rem; }
 .ticket-card .card-body { padding-top: 0.75rem; padding-bottom: 0.75rem; }
@@ -85,17 +86,7 @@ code { background: #ECE8DE; padding: 0 0.3rem; border-radius: 4px; }
   font-size: 0.85rem;
 }
 
-/* Satff Dashboard */
-.stat-box {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: 100%;
-  background: #fff;
-  border: 2px solid #000;
-  border-radius: 0.5rem;
-  padding: 0.5rem 0.75rem;
-}
+/* Staff Dashboard */
 .queue-scroll {
   max-height: 26rem;
   overflow: auto;
@@ -103,3 +94,56 @@ code { background: #ECE8DE; padding: 0 0.3rem; border-radius: 4px; }
   border-radius: 0.5rem;
 }
 .queue-scroll thead th { position: sticky; top: 0; background: #fff; z-index: 1; }
+
+@media (max-width: 575.98px) {
+  .btn, .form-control, .form-select { min-height: 44px; }
+    .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+.stat-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid #212529;
+  border-radius: 0.75rem;
+  background: #ffffff;
+}
+
+@media (max-width: 575.98px) {
+  .stat-box {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0;
+    padding: 0.5rem 0.25rem;
+    text-align: center;
+  }
+  .stat-box strong { white-space: nowrap; }
+}
+
+/* Navbar links: readable on the blue bar */
+.navbar .nav-link,
+.navbar .nav-link.buslane-staff {
+  color: #fff;
+}
+.navbar .nav-link:hover,
+.navbar .nav-link:focus {
+  color: #fff;
+  text-decoration: underline;
+}
+.navbar .nav-link.active {
+  color: #fff;
+  font-weight: 700;
+  text-decoration: underline;   /* current page isn't shown by color alone */
+}
+
+/* Bigger tap targets in the mobile menu */
+@media (max-width: 767.98px) {
+  .navbar .nav-link { padding-block: 0.75rem; }
+}

@@ -6,7 +6,7 @@
 
 | | |
 | --- | --- |
-| **Photo or sketch** | ![Oberin going home for school break](docs/week3/images/going-home-oberin.jpg) |
+| **Photo or sketch** | ![Oberin going home for school break](images/going-home-oberin.jpg) |
 | **Age, role and background** | Age: 21<br> 3rd-year Information Technology student;<br> Boards in a house <br> Hometown is 400km away<br> goes back to their hometown during school breaks, long weekends, and asynchronous weeks |
 | **Goals** | 1. Be able to start or be inline for the bus while still in their boarding house or preparing <br> 2. Know what time and if they are next to board the bus |
 | **Frustrations** | 1. They are not able to predict when the next bus will arrive <br> 2. Long wait times in the bus terminal and not certain if they are able to board the bus <br> 3. Crowding, cutting in line and "siksikan" when a bus finally arrives |
@@ -43,7 +43,7 @@ Oberin wakes up at 3 AM to pack and head to the bus terminal early. Knowing it's
 
 | | |
 | --- | --- |
-| **Photo or sketch** | ![Sir Christian waiting at the entrance and counting passengers and checking tickets](docs\week3\images\SirChristian-counting-passengers.jpg) |
+| **Photo or sketch** | ![Sir Christian waiting at the entrance and counting passengers and checking tickets](images/SirChristian-counting-passengers.jpg) |
 | **Age, role and background** | Age: 32 <br> Ticket Conductor; <br> Manages crowded bus terminal during peak seasons for about 8 years <br> Experienced different company systems during peak hours |
 | **Goals** | 1. Instantly know how many has boarded and available seats <br> 2. Can easily manage on who can board or go inside the bus <br> Can efficiently give tickets to passengers |
 | **Frustrations** | 1. Passenger says a seat is reserved, end with the people waiting for that person <br> 2. Has to constantly move through aisle just to count available seats and passengers, also asking if a seat is already occupied |

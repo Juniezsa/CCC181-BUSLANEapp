@@ -17,23 +17,25 @@
           <div class="mb-3">
             <label for="name" class="form-label">Name <span class="text-danger">*</span></label>
             <input id="name" name="name" type="text" autocomplete="name" required
-                   class="form-control {{ 'is-invalid' if e.name }}"
-                   value="{{ form.get('name', '') }}">
-            {% if e.name %}<div class="invalid-feedback">{{ e.name }}</div>{% endif %}
+                  {% if e.name %}aria-describedby="name-error" aria-invalid="true"{% endif %}
+                  class="form-control {{ 'is-invalid' if e.name }}"
+                  value="{{ form.get('name', '') }}">
+            {% if e.name %}<div id="name-error" class="invalid-feedback">{{ e.name }}</div>{% endif %}
           </div>
 
           <div>
             <label for="phone" class="form-label">Phone Number <span class="text-danger">*</span></label>
-            <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel"
-                   placeholder="09XXXXXXXXX" required
-                   class="form-control {{ 'is-invalid' if e.phone }}"
-                   value="{{ form.get('phone', '') }}">
-            {% if e.phone %}<div class="invalid-feedback">{{ e.phone }}</div>{% endif %}
+            <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national"
+                  placeholder="09XXXXXXXXX" required
+                  {% if e.phone %}aria-describedby="phone-error" aria-invalid="true"{% endif %}
+                  class="form-control {{ 'is-invalid' if e.phone }}"
+                  value="{{ form.get('phone', '') }}">
+            {% if e.phone %}<div id="phone-error" class="invalid-feedback">{{ e.phone }}</div>{% endif %}
           </div>
         </div>
       </div>
 
-      <div class="card border-dark border-2">
+      <div class="card border-dark border-2 mb-4">
         <div class="card-body">
           <h2 class="h4 fw-bold text-body mb-3">Bus Information</h2>
 
@@ -43,61 +45,66 @@
             <div class="col-6">
               <label for="origin" class="form-label small text-body-secondary">From</label>
               <select id="origin" name="origin" required
-                      class="form-select {{ 'is-invalid' if e.origin }}">
+                      {% if e.origin %}aria-describedby="origin-error" aria-invalid="true"{% endif %}
+                      class="form-control {{ 'is-invalid' if e.origin }}">
                 <option value="">Choose…</option>
                 {% for l in locations %}
                   <option value="{{ l }}" {% if form.get('origin') == l %}selected{% endif %}>{{ l }}</option>
                 {% endfor %}
               </select>
-              {% if e.origin %}<div class="invalid-feedback">{{ e.origin }}</div>{% endif %}
+              {% if e.origin %}<div id=origin_error class="invalid-feedback">{{ e.origin }}</div>{% endif %}
             </div>
 
             <div class="col-6">
               <label for="destination" class="form-label small text-body-secondary">To</label>
               <select id="destination" name="destination" required
-                      class="form-select {{ 'is-invalid' if e.destination }}">
+                      {% if e.destination %}aria-describedby="destination-error" aria-invalid="true"{% endif %}
+                      class="form-control {{ 'is-invalid' if e.destination }}">
                 <option value="">Choose…</option>
                 {% for l in locations %}
                   <option value="{{ l }}" {% if form.get('destination') == l %}selected{% endif %}>{{ l }}</option>
                 {% endfor %}
               </select>
-              {% if e.destination %}<div class="invalid-feedback">{{ e.destination }}</div>{% endif %}
+              {% if e.destination %}<div id= destination_error class="invalid-feedback">{{ e.destination }}</div>{% endif %}
             </div>
 
             <div class="col-6">
               <label for="bus_type" class="form-label">Bus <span class="text-danger">*</span></label>
               <select id="bus_type" name="bus_type" required
-                      class="form-select {{ 'is-invalid' if e.bus_type }}">
+                      {% if e.bus_type %}aria-describedby="bus_type-error" aria-invalid="true"{% endif %}
+                      class="form-select {{ 'is-invalid' if e.bus_type}}">
                 <option value="">Choose…</option>
                 {% for b in bus_kinds %}
                   <option value="{{ b }}" {% if form.get('bus_type') == b %}selected{% endif %}>{{ b }}</option>
                 {% endfor %}
               </select>
-              {% if e.bus_type %}<div class="invalid-feedback">{{ e.bus_type }}</div>{% endif %}
+              {% if e.bus_type %}<div id="bus_type-error" class="invalid-feedback">{{ e.bus_type }}</div>{% endif %}
             </div>
 
             <div class="col-6">
               <label for="trips" class="form-label">Stops <span class="text-danger">*</span></label>
               <select id="trips" name="trips" required
-                      class="form-select {{ 'is-invalid' if e.trips }}">
+                      {% if e.trips %}aria-describedby="trips-error" aria-invalid="true"{% endif %}
+                      class="form-control {{ 'is-invalid' if e.trips }}">
                 <option value="">Choose…</option>
                 {% for t in stop_types %}
                   <option value="{{ t }}" {% if form.get('trips') == t %}selected{% endif %}>{{ t }}</option>
                 {% endfor %}
               </select>
-              {% if e.trips %}<div class="invalid-feedback">{{ e.trips }}</div>{% endif %}
+              {% if e.trips %}<div id=trips-error class="invalid-feedback">{{ e.trips }}</div>{% endif %}
             </div>
 
             <div class="col-12">
               <label for="passenger_type" class="form-label">Passenger <span class="text-danger">*</span></label>
               <select id="passenger_type" name="passenger_type" required
-                      class="form-select {{ 'is-invalid' if e.passenger_type }}">
+                      {% if e.passenger_type %}aria-describedby="passenger_type-error" aria-invalid="true"{% endif %}
+                      class="form-control {{ 'is-invalid' if e.passenger_type }}">
                 <option value="">Choose…</option>
                 {% for p in passenger_types %}
                   <option value="{{ p }}" {% if form.get('passenger_type') == p %}selected{% endif %}>{{ p }}</option>
                 {% endfor %}
               </select>
-              {% if e.passenger_type %}<div class="invalid-feedback">{{ e.passenger_type }}</div>{% endif %}
+              {% if e.passenger_type %}<div id=passenger_type-error class="invalid-feedback">{{ e.passenger_type }}</div>{% endif %}
             </div>
           </div>
         </div>
