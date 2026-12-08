@@ -7,7 +7,7 @@
 - **Student ID:** 2024-0291
 - **Section:** CS2A
 - **Date:** December 12, 2026
-- **Pull request:** [\[link to your PR\]](https://github.com/Juniezsa/CCC181-BUSLANEapp.git)
+- **Pull request:** [\[link to your PR\]](https://github.com/Juniezsa/CCC181-BUSLANEapp/pull/2)
 
 ## 2. Personas
 **Oberin Dallas, the Person Waiting** (21, IT student going home for school breaks)
