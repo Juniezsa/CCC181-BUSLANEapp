@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block title %}Ticket #{{ ticket.number }} · BUSLANE{% endblock %}
+
+{% block content %}
+{% set badge = {'waiting': 'warning', 'called': 'info', 'on-board': 'primary',
+                'in route': 'info', 'arrived': 'success', 'left': 'secondary',
+                'no-show': 'danger'} %}
+
+<h1 class="h5 text-center fw-normal mb-2">Ticket details</h1>
+
+<div class="ticket-card card border-dark border-2 mx-auto">
+  <div class="card-body px-4">
+
+    <h2 class="ticket-title h3 fw-bold text-center text-body pb-1 mb-3">Ticket</h2>
+    <p class="ticket-number text-center fw-bold mb-3"># {{ ticket.number }}</p>
+
+    <div id="live-status" aria-live="polite">
+      <div class="text-center mb-3">
+        <div class="small">Status</div>
+        <span id="status-badge"
+              class="badge rounded-pill text-uppercase px-4 text-bg-{{ badge.get(ticket.status, 'secondary') }}">
+          {{ ticket.status }}
+        </span>
+        <span id="notified-badge" class="badge rounded-pill border border-dark text-dark px-3"
+              {% if not (ticket.notified and ticket.status == 'waiting') %}hidden{% endif %}>Notified</span>
+        {% if ticket.priority %}
+          <span class="badge rounded-pill border border-dark text-dark px-3">Priority</span>
+        {% endif %}
+      </div>
+
+      <hr class="ticket-rule">
+      <p id="updated-text" class="text-center small mb-2">Updated {{ ticket.updated or '—' }}</p>
+
+      <div class="ticket-notice rounded-3 p-3 small">
+        <p id="position-text" class="mb-1">
+          <strong>Position:</strong>
+          {% if ticket.status == 'waiting' %}
+            {% if ahead == 0 %}You're next!
+            {% else %}{{ position|ordinal }} in line · {{ ahead }} {{ 'person' if ahead == 1 else 'people' }} ahead
+            {% endif %}
+          {% else %}
+            {{ ticket.status|capitalize }}
+          {% endif %}
+        </p>
+        <p id="announcement" class="mb-1"
+          {% if not (ticket.notified and ticket.status == 'waiting') %}hidden{% endif %}>
+          <strong>Announcement:</strong> Boarding is starting soon. Please be ready.
+          (<span id="notified-time">{{ ticket.notified }}</span>)
+        </p>
+        <div id="status-note" class="mb-0">
+          {% if ticket.status == 'waiting' %}Please wait for its boarding call.
+          {% elif ticket.status == 'called' %}You have been called. Please proceed to boarding.
+          {% elif ticket.status == 'left' %}This ticket has been cancelled.
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <hr class="ticket-rule">
+
+    <div class="mb-2">
+      <div class="small">Trip</div>
+      <div class="d-flex gap-2">
+        <span class="t-pill flex-fill">{{ ticket.origin }}</span>
+        <span class="t-pill flex-fill">{{ ticket.destination }}</span>
+      </div>
+    </div>
+
+    <div class="d-flex gap-2 mb-2">
+      <div class="flex-fill">
+        <div class="small">Est. Boarding Time</div>
+        <span id="est-boarding" class="t-pill">{{ est }}</span>
+      </div>
+      <div class="flex-fill">
+        <div class="small">Departure Time</div>
+        <span class="t-pill">{{ ticket.departure_time or '—' }}</span>
+      </div>
+    </div>
+
+    <div class="mb-2">
+      <div class="small">Bus</div>
+      <span class="t-pill">{{ service.bus_type }} | {{ service.trips }}</span>
+    </div>
+
+    <div class="mb-3">
+      <div class="small">Passenger</div>
+      <div class="d-flex gap-2">
+        <span class="t-pill flex-fill">{{ ticket.passenger_type }}</span>
+        <span class="t-pill">{{ 'Priority' if ticket.priority else 'Non-Priority' }}</span>
+      </div>
+    </div>
+
+    <hr class="ticket-rule">
+
+    <div>
+      <div class="small">Name</div>
+      <span class="t-pill">{{ ticket.name }}</span>
+    </div>
+
+  </div>
+</div>
+
+<div class="ticket-actions mx-auto mt-2 d-flex gap-2">
+  <a class="btn btn-outline-dark rounded-pill flex-fill" href="{{ url_for('index') }}">Return to home</a>
+  {% if ticket.status == 'waiting' %}
+    <button id="leave-btn" type="button" class="btn btn-dark rounded-pill flex-fill"
+        data-bs-toggle="modal" data-bs-target="#leaveModal">Leave Queue</button>
+  {% endif %}
+</div>
+
+<div>
+    {% if ticket.status == 'waiting' %}
+    <div class="modal fade" id="leaveModal" tabindex="-1"
+        aria-labelledby="leaveModalLabel" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h2 class="modal-title h5" id="leaveModalLabel">Leave the queue?</h2>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            Ticket #{{ ticket.number }} will be cancelled and you will lose your place in line.
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal">Stay in queue</button>
+            <form method="post" action="{{ url_for('leave_queue', ticket_id=ticket.number) }}">
+              <button type="submit" class="btn btn-danger">Yes, leave</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %} 
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const statusUrl = "{{ url_for('ticket_status', ticket_id=ticket.number) }}";
+  const BADGE = {
+    "waiting": "warning", "called": "info", "on-board": "primary",
+    "in route": "info", "arrived": "success", "left": "secondary", "no-show": "danger"
+  };
+  const NOTES = {
+    "waiting": "Please wait for its boarding call.",
+    "called": "You have been called. Please proceed to boarding.",
+    "left": "This ticket has been cancelled."
+  };
+
+  function ordinal(n) {
+    const s = ["th", "st", "nd", "rd"], v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  }
+
+  let last = "";  
+  async function refreshStatus() {
+    try {
+      const res = await fetch(statusUrl);
+      if (!res.ok) return;
+      const data = await res.json();
+
+      const key = JSON.stringify(data);
+      if (key === last) return; 
+      last = key;
+
+      const notified = data.status === "waiting" && data.notified;
+      const ann = document.getElementById("announcement");
+      document.getElementById("notified-badge").hidden = !notified;
+      if (notified) {
+        document.getElementById("notified-time").textContent = data.notified;
+        ann.hidden = false;
+      } else {
+        ann.hidden = true;
+      }
+
+      const leaveBtn = document.getElementById("leave-btn");
+      if (leaveBtn && data.status !== "waiting") leaveBtn.hidden = true;
+
+      const badge = document.getElementById("status-badge");
+      badge.textContent = data.status;
+      badge.className = "badge rounded-pill text-uppercase px-4 text-bg-" +
+                        (BADGE[data.status] || "secondary");
+
+      const pos = document.getElementById("position-text");
+      let text;
+      if (data.status !== "waiting") {
+        text = data.status.charAt(0).toUpperCase() + data.status.slice(1);
+      } else if (data.ahead === 0) {
+        text = "You're next!";
+      } else {
+        text = ordinal(data.ahead + 1) + " in line · " + data.ahead + " " +
+               (data.ahead === 1 ? "person" : "people") + " ahead";
+      }
+      pos.innerHTML = "<strong>Position:</strong> ";
+      pos.append(text);
+
+      document.getElementById("status-note").textContent = NOTES[data.status] || "";
+      if (data.updated) {
+        document.getElementById("updated-text").textContent = "Updated " + data.updated;
+        document.getElementById("est-boarding").textContent = data.est;
+      }
+    } catch (err) {
+      console.warn("Could not refresh status", err);
+    }
+  }
+  setInterval(refreshStatus, 10000);
+</script>
+{% endblock %}

@@ -2,12 +2,12 @@
 
 ## Oberin Dallas, the Person Waiting
 
-> "Prepared and arrived early at the Bus terminal to avoid the rush hour and crowding, since it's a school break. But upon arriving I have to stand to wait and be in line for hours for the next bus. Also try to claim my place, by keepiing my arms spread open, so no person can cut in-line when the bus arrives."
+> "Prepared and arrived early at the Bus terminal to avoid the rush hour and crowding, since it's a school break. But upon arriving I have to stand to wait and be in line for hours for the next bus. Also try to claim my place, by keeping my arms spread open, so no person can cut in-line when the bus arrives."
 
 | | |
 | --- | --- |
-| **Photo or sketch** | ![Oberin going home for school break](docs/week3/images/going-home-oberin.jpg) |
-| **Age, role and background** | Age: 21<br> 3rd-year Information Technology student;<br> Boards a house <br> Hometown is 400km away<br> goes back to their hometown during school breaks, long weekends, and asynch weeks |
+| **Photo or sketch** | ![Oberin going home for school break](images/going-home-oberin.jpg) |
+| **Age, role and background** | Age: 21<br> 3rd-year Information Technology student;<br> Boards in a house <br> Hometown is 400km away<br> goes back to their hometown during school breaks, long weekends, and asynchronous weeks |
 | **Goals** | 1. Be able to start or be inline for the bus while still in their boarding house or preparing <br> 2. Know what time and if they are next to board the bus |
 | **Frustrations** | 1. They are not able to predict when the next bus will arrive <br> 2. Long wait times in the bus terminal and not certain if they are able to board the bus <br> 3. Crowding, cutting in line and "siksikan" when a bus finally arrives |
 | **Devices and context** | Mid-range Android Phone on Mobile Data or Public Wifi; Cleaning their Boarding house, packing their clothes and things, getting ready to go to the bus terminal |
@@ -23,31 +23,33 @@ Oberin wakes up at 3 AM to pack and head to the bus terminal early. Knowing it's
 
 | Task | Screen | Requirement ID |
 | --- | --- | --- |
-| [e.g. Join the queue for ID release] | Join | FR-01 |
-| [e.g. Check how many people are ahead] | My place | FR-02 |
-| [ ... ] | | |
+| Join the line for an incoming bus and get a ticket number | Join | FR-01 |
+| Check my queue position, whether I am next to board, and my estimated boarding time | My place | FR-02 |
+| Receive reminders and the boarding area when the bus arrives | Notifications | FR-04 |
+| Join the priority lane (for priority passengers) | Join (priority option) | FR-07 |
+| See remaining seats and cancel my spot if plans change | Bus details / My place | FR-08 |
 
 ### What this means for my interface
 
-1. Because priority passengers board ahead of the line, my interface must show Oberin a clear note like “2 priority passengers boarding first” so his estimated boarding time stays honest and he doesn’t think someone cut in.
+1. Because Oberin wants to be in line before he leaves his boarding house, my interface must let him join the queue for a specific bus (like the Non-Stop Aircon Bus) in two or three taps and immediately give him a ticket number.
 2. Because Oberin wants to be in line before he leaves his boarding house, my interface must let him join the queue for a specific bus (like the Non-Stop Aircon Bus) in two or three taps and immediately give him a ticket number.
-3. Because priority passengers may have difficulty with small text or complicated screens, my interface must use large text, high contrast, and a short joining flow.
+3. Because he carries 2-3 large bags and may have a weak signal, my interface must use large tap targets and keep his last-known ticket visible when the connection drops.
 
 # Person 2
 
 ## Christian Gomes, the Staff Member
 
-> "[A real quote from your Week 1 interviews that sums up how this person feels]"
+> "We are prepared for the crowd during peak seasons, but you won't really be able to predict what will happen, especially during boarding, everyone try to board as soon as possible."
 
 | | |
 | --- | --- |
-| **Photo or sketch** | ![Sir Christian waiting at the entrance and counting passengers and checking tickets](docs\week3\images\SirChristian-counting-passengers.jpg) |
-| **Age, role and background** | Age: 32 <br> Ticket Conductor; <br> Manages crowded bus terminal during peak seasons for about 8 years <br> Experienced different company systems suring peak hours |
+| **Photo or sketch** | ![Sir Christian waiting at the entrance and counting passengers and checking tickets](images/SirChristian-counting-passengers.jpg) |
+| **Age, role and background** | Age: 32 <br> Ticket Conductor; <br> Manages crowded bus terminal during peak seasons for about 8 years <br> Experienced different company systems during peak hours |
 | **Goals** | 1. Instantly know how many has boarded and available seats <br> 2. Can easily manage on who can board or go inside the bus <br> Can efficiently give tickets to passengers |
 | **Frustrations** | 1. Passenger says a seat is reserved, end with the people waiting for that person <br> 2. Has to constantly move through aisle just to count available seats and passengers, also asking if a seat is already occupied |
 | **Devices and context** | Low-range Android Phone on Mobile Data or Public Wifi; counting passengers as well checking and giving passenger tickets |
-| **Tech comfort** | **Medium** — is able to navigate through devices if thought properly, can learn quick and get used to systems |
-| **Accessibility needs** | One hand is busy handing and checking tickets <br>  Slow signal at some areas in the city/municipality |
+| **Tech comfort** | **Medium** — is able to navigate through devices if taught properly, can learn quick and get used to systems |
+| **Accessibility needs** | One hand is busy handing out and checking tickets <br>  Slow signal at some areas in the city/municipality |
 
 ### Scenario
 
@@ -58,9 +60,11 @@ During peak seasons, the bus terminal is always crowded with passengers. Sir Chr
 
 | Task | Screen | Requirement ID |
 | --- | --- | --- |
-| [e.g. Join the queue for ID release] | Join | FR-01 |
-| [e.g. Check how many people are ahead] | My place | FR-02 |
-| [ ... ] | | |
+| See the waiting passengers for a bus in order | Boarding list | FR-03 |
+| Mark a passenger as `Boarded` with one tap | Boarding list | FR-03 |
+| Re-send a notification to a late passenger and mark `No Show` after 20-30 minutes | Notify Passengers | FR-05 |
+| Set the bus status (arriving, boarding, en route) | Bus status | FR-06 |
+| Select a bus and notify only the passengers meant to board it | Notify Passengers | FR-04 / FR-05 |
 
 ### What this means for my interface
 
