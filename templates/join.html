@@ -144,6 +144,8 @@
 {% endblock %}
 
 {% block scripts %}
+<script id="bus-options" type="application/json">{{ bus_options|tojson }}</script>
+
 <script>
   const form = document.getElementById("join-form");
   const PRIORITY = ["Senior Citizen", "PWD"];
@@ -164,6 +166,22 @@
     show("s-priority", v("passenger_type")
          ? (PRIORITY.includes(v("passenger_type")) ? "Priority" : "Non-Priority") : "");
   }
+  
+  const BUS_OPTIONS = JSON.parse(document.getElementById("bus-options").textContent);
+  const tripsSelect = form.elements["trips"];
+  const allStops = Array.from(tripsSelect.options).filter(o => o.value).map(o => o.value);
+
+  function filterStops() {
+    const bus = form.elements["bus_type"].value;
+    const allowed = BUS_OPTIONS[bus] || allStops;
+    const keep = tripsSelect.value;
+    tripsSelect.innerHTML = '<option value="">Choose…</option>';
+    allowed.forEach(t => tripsSelect.add(new Option(t, t)));
+    if (allowed.includes(keep)) tripsSelect.value = keep;
+  }
+
+  form.elements["bus_type"].addEventListener("change", filterStops);
+  filterStops();
 
   form.addEventListener("input", update);
   form.addEventListener("change", update);

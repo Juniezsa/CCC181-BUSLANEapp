@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block title %}My tickets · BUSLANE{% endblock %}
+
+{% block content %}
+{% set badge = {'waiting': 'warning', 'called': 'info', 'on-board': 'primary',
+                'in route': 'info', 'arrived': 'success', 'left': 'secondary',
+                'no-show': 'danger'} %}
+
+<h1 class="h2 fw-bold">My tickets</h1>
+<p class="mb-3">Every ticket joined with the same phone number shows here, including
+  tickets you booked for someone who has no phone.</p>
+
+<form method="get" action="{{ url_for('my_tickets') }}" class="mb-4" novalidate>
+  <label for="phone" class="form-label">Phone number</label>
+  <div class="input-group">
+    <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national"
+           placeholder="09XXXXXXXXX" required value="{{ phone }}"
+           {% if error %}aria-describedby="phone-error" aria-invalid="true"{% endif %}
+           class="form-control {{ 'is-invalid' if error }}">
+    <button class="btn btn-dark" type="submit">Show my tickets</button>
+  </div>
+  {% if error %}<div id="phone-error" class="invalid-feedback d-block">{{ error }}</div>{% endif %}
+</form>
+
+{% if searched and rows %}
+<div class="row g-3" aria-live="polite">
+  {% for r in rows %}
+  {% set t = r.ticket %}
+  <div class="col-12 col-md-6">
+    <div class="card border-dark border-2 h-100"
+         data-status-url="{{ url_for('ticket_status', ticket_id=t.number) }}">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+          <div>
+            <h2 class="h4 fw-bold mb-0"># {{ t.number }}</h2>
+            <div class="fw-semibold">{{ t.name }}</div>
+          </div>
+          <span class="js-status badge rounded-pill text-uppercase px-3 text-bg-{{ badge.get(t.status, 'secondary') }}">{{ t.status }}</span>
+        </div>
+
+        <p class="small mb-1">{{ t.origin }} to {{ t.destination }}</p>
+        <p class="small mb-2">{{ r.service.bus_type }} | {{ r.service.trips }}
+          {% if t.priority %}· <strong>Priority</strong>{% endif %}</p>
+
+        <p class="js-position fw-semibold mb-3">
+          {% if t.status == 'waiting' %}
+            {% if r.ahead == 0 %}You're next!{% else %}{{ (r.ahead + 1)|ordinal }} in line · {{ r.ahead }} {{ 'person' if r.ahead == 1 else 'people' }} ahead{% endif %}
+          {% else %}{{ t.status|capitalize }}{% endif %}
+        </p>
+
+        <a class="btn btn-dark w-100" href="{{ url_for('ticket', ticket_id=t.number) }}"
+           aria-label="View ticket {{ t.number }} for {{ t.name }}">View ticket</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="d-flex flex-wrap gap-2 mt-4">
+  <a class="btn btn-outline-dark" href="{{ url_for('join_form', phone=phone, another=1) }}">Add another passenger</a>
+  <form method="post" action="{{ url_for('my_tickets_clear') }}">
+    <button type="submit" class="btn btn-outline-dark">Not my phone? Clear</button>
+  </form>
+</div>
+
+{% elif searched %}
+<div class="alert alert-light border text-center">
+  No tickets found for {{ phone }}.
+  <a href="{{ url_for('join_form', phone=phone) }}">Join the queue</a> to get one.
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const BADGE = {
+    "waiting": "warning", "called": "info", "on-board": "primary",
+    "in route": "info", "arrived": "success", "left": "secondary", "no-show": "danger"
+  };
+
+  function ordinal(n) {
+    const s = ["th", "st", "nd", "rd"], v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
+  }
+
+  function positionText(data) {
+    if (data.status !== "waiting") {
+      return data.status.charAt(0).toUpperCase() + data.status.slice(1);
+    }
+    if (data.ahead === 0) return "You're next!";
+    return ordinal(data.ahead + 1) + " in line · " + data.ahead + " " +
+           (data.ahead === 1 ? "person" : "people") + " ahead";
+  }
+
+  function setText(el, text) {
+    if (el.textContent.trim() !== text) el.textContent = text;  // only touch the page if it changed
+  }
+
+  async function refreshCards() {
+    for (const card of document.querySelectorAll("[data-status-url]")) {
+      try {
+        const res = await fetch(card.dataset.statusUrl);
+        if (!res.ok) continue;
+        const data = await res.json();
+
+        const status = card.querySelector(".js-status");
+        setText(status, data.status);
+        status.className = "js-status badge rounded-pill text-uppercase px-3 text-bg-" +
+                           (BADGE[data.status] || "secondary");
+        setText(card.querySelector(".js-position"), positionText(data), setText(card.querySelector(".js-est"), data.est));
+      } catch (err) {
+        console.warn("Could not refresh a ticket", err);
+      }
+    }
+  }
+  setInterval(refreshCards, 10000);
+</script>
+{% endblock %}

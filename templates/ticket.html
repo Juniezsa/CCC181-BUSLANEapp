@@ -22,6 +22,11 @@
               class="badge rounded-pill text-uppercase px-4 text-bg-{{ badge.get(ticket.status, 'secondary') }}">
           {{ ticket.status }}
         </span>
+        <span id="notified-badge" class="badge rounded-pill border border-dark text-dark px-3"
+              {% if not (ticket.notified and ticket.status == 'waiting') %}hidden{% endif %}>Notified</span>
+        {% if ticket.priority %}
+          <span class="badge rounded-pill border border-dark text-dark px-3">Priority</span>
+        {% endif %}
       </div>
 
       <hr class="ticket-rule">
@@ -65,7 +70,7 @@
     <div class="d-flex gap-2 mb-2">
       <div class="flex-fill">
         <div class="small">Est. Boarding Time</div>
-        <span class="t-pill">{{ ticket.boarding_time or '—' }}</span>
+        <span id="est-boarding" class="t-pill">{{ est }}</span>
       </div>
       <div class="flex-fill">
         <div class="small">Departure Time</div>
@@ -159,8 +164,10 @@
       if (key === last) return; 
       last = key;
 
+      const notified = data.status === "waiting" && data.notified;
       const ann = document.getElementById("announcement");
-      if (data.status === "waiting" && data.notified) {
+      document.getElementById("notified-badge").hidden = !notified;
+      if (notified) {
         document.getElementById("notified-time").textContent = data.notified;
         ann.hidden = false;
       } else {
@@ -191,6 +198,7 @@
       document.getElementById("status-note").textContent = NOTES[data.status] || "";
       if (data.updated) {
         document.getElementById("updated-text").textContent = "Updated " + data.updated;
+        document.getElementById("est-boarding").textContent = data.est;
       }
     } catch (err) {
       console.warn("Could not refresh status", err);
