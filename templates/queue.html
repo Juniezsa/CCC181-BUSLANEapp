@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}Queue · BUSLANE{% endblock %}
+
+{% block content %}
+<h1 class="h2 fw-bold">Queue</h1>
+<p class="mb-3">See the line for a bus and where you are in it. Only ticket numbers are
+  shown, with no names or phone numbers. Updated {{ updated }}.</p>
+
+<form method="get" class="row g-2 align-items-end mb-3">
+  <div class="col-12 col-md-6 col-lg-4">
+    <label for="service_id" class="form-label mb-0">Bus</label>
+    <select id="service_id" name="service_id" class="form-select">
+      {% for s in services %}
+        <option value="{{ s.id }}" {% if s.id == service.id %}selected{% endif %}>
+          {{ s.bus_type }} | {{ s.trips }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-3">
+    <label for="origin" class="form-label small mb-0">From</label>
+    <select id="origin" name="origin" class="form-select">
+      <option value="">All</option>
+      {% for l in locations %}
+        <option value="{{ l }}" {% if origin == l %}selected{% endif %}>{{ l }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-6 col-md-3">
+    <label for="destination" class="form-label small mb-0">To</label>
+    <select id="destination" name="destination" class="form-select">
+      <option value="">All</option>
+      {% for l in locations %}
+        <option value="{{ l }}" {% if destination == l %}selected{% endif %}>{{ l }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-12 col-md-auto">
+    <button type="submit" class="btn btn-dark">Apply filters</button>
+  </div>
+</form>
+
+<div class="row g-2 mb-3">
+  <div class="col-4 d-flex"><div class="stat-box flex-fill"><span>Boarded:</span><strong>{{ boarded }} / {{ service.capacity }}</strong></div></div>
+  <div class="col-4 d-flex"><div class="stat-box flex-fill"><span>Seats Left:</span><strong>{{ seats_left }}</strong></div></div>
+  <div class="col-4 d-flex"><div class="stat-box flex-fill"><span>Waiting:</span><strong>{{ waiting }}</strong></div></div>
+</div>
+
+{% if mine %}
+<div class="alert alert-info" role="status">
+  <strong>Your place</strong>
+  <ul class="mb-0">
+    {% for r in mine %}
+    <li>Ticket # {{ r.ticket.number }}:
+      {% if r.called %}Called. Please proceed to boarding.
+      {% else %}{{ r.position|ordinal }} in line
+        {% if r.past_cutoff %}· past the seat cut-off, you may need the next bus
+        {% else %}· a seat is available for you{% endif %}
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% if rows %}
+<div class="table-responsive">
+  <table class="table table-bordered align-middle mb-0">
+    <caption class="visually-hidden">Queue for {{ service.bus_type }} | {{ service.trips }}.
+      Called passengers first, then priority passengers, then ticket order.</caption>
+    <thead>
+      <tr>
+        <th scope="col">Place</th>
+        <th scope="col">Ticket</th>
+        <th scope="col">Route</th>
+        <th scope="col">Priority</th>
+        <th scope="col">Seat</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      {% set t = r.ticket %}
+      {% if r.cutoff_before %}
+      <tr class="table-secondary">
+        <td colspan="5" class="text-center fw-bold">
+          Seat cut-off: the bus has no open seats after this line.
+          Passengers below may need the next bus.
+        </td>
+      </tr>
+      {% endif %}
+      <tr class="{{ 'table-active' if r.mine }}">
+        <td>{% if r.called %}Called{% else %}{{ r.position|ordinal }}{% endif %}</td>
+        <th scope="row"># {{ t.number }}
+          {% if r.mine %}<span class="badge text-bg-dark ms-1">You</span>{% endif %}
+        </th>
+        <td>{{ t.origin }} to {{ t.destination }}</td>
+
+        <td>
+          {% if t.priority %}<strong>Priority</strong> <small>({{ t.passenger_type }})</small>
+          {% else %}<small>Non-Priority</small>{% endif %}
+        </td>
+        <td>
+          {% if r.called %}Go to boarding
+          {% elif r.past_cutoff %}Past cut-off
+          {% else %}Seat available{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<p class="small mt-2 mb-0">
+  Priority passengers (Senior Citizen and PWD) board first. No-shows free up seats,
+  so the cut-off can move.
+  {% if rows and not rows[-1].past_cutoff %}There are enough seats for everyone in line.{% endif %}
+</p>
+{% else %}
+<div class="alert alert-light border text-center">
+  No one is in line for this bus right now.
+</div>
+{% endif %}
+{% endblock %}
