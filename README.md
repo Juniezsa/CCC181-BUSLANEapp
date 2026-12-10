@@ -9,6 +9,7 @@ A queue management system designed for Bus Passenger and Staff. It manages passe
 
 ## Documentation
 - [Requirements](docs/requirements.md): what BUSLANE must do, with IDs and priorities
+- [REST API Reference](docs/api.md): `/api/v1` endpoints, request/response examples, and error format
 - [Personas](docs/week3/personas.md): the passenger and the conductor
 - [Week 3 report](docs/week3/report.md): first interface, self-review and usability test
 - [Week 4 report](docs/week4/report.md): PostgreSQL persistence, schema, migrations and validation

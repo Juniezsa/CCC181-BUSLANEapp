@@ -1,0 +1,28 @@
+BUSLANE /api/v1 Automated Verification Output
+=============================================
+[PASS] GET /api/v1/services: 200 (4 active bus services)
+[PASS] GET /api/v1/locations: 200 (8 terminal locations)
+[PASS] GET /api/v1/tickets: 200 (paged list)
+[PASS] GET /api/v1/tickets?status=nope: 400 (JSON error)
+[PASS] GET /api/v1/tickets/99999: 404 (JSON error)
+[PASS] GET /api/v1/nope: 404 (JSON error)
+[PASS] POST /api/v1/services: 405 (JSON error)
+[PASS] GET /queue/99999: 404 (HTML error page preserved)
+[PASS] GET /api/v1/boarding-schedules: 200 (schedule list)
+[PASS] POST /api/v1/tickets (non-JSON): 400 (JSON error)
+[PASS] POST /api/v1/tickets (invalid fields): 422 (field-level errors)
+[PASS] POST /api/v1/tickets (valid): 201 + Location: /api/v1/tickets/1
+[PASS] POST /api/v1/tickets (duplicate open): 409 (Conflict)
+[PASS] GET /api/v1/tickets/1: 200 (window-function position = 1, in_line = 1)
+[PASS] POST /api/v1/services/1/call-next: 200 (status = called, called_at set)
+[PASS] POST /api/v1/services/1/call-next (empty): 409 (No one is waiting)
+[PASS] PATCH /api/v1/tickets/1 -> on-board: 200
+[PASS] PATCH /api/v1/tickets/1 -> waiting: 409 (Cannot go from on-board to waiting)
+[PASS] PATCH /api/v1/tickets/1 -> bogus: 422 (Invalid status)
+[PASS] DELETE /api/v1/tickets/1: 204 (empty body)
+[PASS] DELETE /api/v1/tickets/1 (again): 404 (JSON error)
+[PASS] POST /api/v1/boarding-schedules (invalid): 422 (field-level errors)
+[PASS] POST /api/v1/boarding-schedules (valid): 201 (bus_status = boarding)
+[PASS] GET /api/v1/boarding-schedules: 200 (total = 1)
+
+Result: ALL 24 CHECKS PASSED.
