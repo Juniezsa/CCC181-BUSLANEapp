@@ -6,12 +6,12 @@ then open http://127.0.0.1:5000
 """
 import os
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from dotenv import load_dotenv
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 from flask_migrate import Migrate
-from sqlalchemy import func
+from sqlalchemy import and_, case, func, or_
 from sqlalchemy.exc import IntegrityError
 
 from models import BoardingSchedule, Location, Passenger, Service, Ticket, db
@@ -25,7 +25,13 @@ app.config["SQLALCHEMY_ECHO"] = os.environ.get("SQLALCHEMY_ECHO") == "1"
 
 db.init_app(app)
 migrate = Migrate(app, db)
+PH_TIME = timezone(timedelta(hours=8))  # Philippine time has no daylight saving
 
+
+@app.template_filter("local")
+def local_time(value):
+    """Show a database time in Philippine time, e.g. Oct 26, 08:01 AM."""
+    return value.astimezone(PH_TIME).strftime("%b %d, %I:%M %p") if value else ""
 
 @app.cli.command("seed")
 def seed():
@@ -51,7 +57,6 @@ def seed():
     print("Locations and services are ready.")
 
 # Passenger
-LOCATIONS = ["Iligan", "CDO", "Laguindingan", "Initao", "Zamboanga", "Butuan", "Davao", "Naawan"]
 BUS_KINDS = ["Air Con", "Non-Aircon"]
 STOP_TYPES = ["Non-Stop", "Regular Trip", "5 Stops"]
 PASSENGER_TYPES = ["Regular", "Student", "Senior Citizen", "PWD"]
@@ -70,12 +75,88 @@ def form_options():
     bus_options = {}
     for s in services:
         bus_options.setdefault(s.bus_type, []).append(s.trips)
-    return dict(locations=LOCATIONS, bus_kinds=BUS_KINDS,
+    return dict(locations=locations, bus_kinds=BUS_KINDS,
                 stop_types=STOP_TYPES, passenger_types=PASSENGER_TYPES,
                 bus_options=bus_options)
 
 def now_label():
     return datetime.now().strftime("%I:%M %p").lstrip("0")
+
+def all_services():
+    return db.session.scalars(db.select(Service).order_by(Service.id)).all()
+
+
+def all_locations():
+    return db.session.scalars(db.select(Location.name).order_by(Location.id)).all()
+
+
+def people_ahead(t):
+    """Count tickets still waiting for the same service that are ahead of t."""
+    if t.status != "waiting":
+        return 0
+    earlier = or_(
+        Ticket.created_at < t.created_at,
+        and_(Ticket.created_at == t.created_at, Ticket.id < t.id),
+    )
+    if t.is_priority:
+        ahead_rule = and_(Ticket.passenger_type.in_(PRIORITY_TYPES), earlier)
+    else:
+        ahead_rule = or_(Ticket.passenger_type.in_(PRIORITY_TYPES), earlier)
+
+    stmt = (
+        db.select(func.count())
+        .select_from(Ticket)
+        .where(
+            Ticket.service_id == t.service_id,
+            Ticket.status == "waiting",
+            ahead_rule,
+        )
+    )
+    return db.session.scalar(stmt)
+
+
+def schedule_for(t):
+    """Find the boarding schedule matching a ticket's service and route, if any."""
+    return db.session.scalar(
+        db.select(BoardingSchedule).filter_by(
+            service_id=t.service_id,
+            origin_id=t.origin_id,
+            destination_id=t.destination_id,
+        )
+    )
+
+
+def boarding_time_label(service_id):
+    arrival = BUS_ARRIVALS.get(service_id)
+    if not arrival:
+        return None
+    when = datetime.strptime(arrival, "%H:%M") + timedelta(minutes=BOARDING_BUFFER_MIN)
+    return when.strftime("%I:%M %p").lstrip("0")
+
+
+def est_boarding(t):
+    if t.status == "called":
+        return "Now"
+    if t.status != "waiting":
+        return "—"
+    sched = schedule_for(t)
+    if sched and sched.boarding_time:
+        return local_time(sched.boarding_time)
+    return boarding_time_label(t.service_id) or "To be announced"
+
+
+def default_service(requested_id):
+    if requested_id:
+        service = db.session.get(Service, requested_id)
+        if service:
+            return service
+    waiting_service_id = db.session.scalar(
+        db.select(Ticket.service_id).where(Ticket.status == "waiting").order_by(Ticket.id).limit(1)
+    )
+    if waiting_service_id:
+        return db.session.get(Service, waiting_service_id)
+    return db.session.scalar(db.select(Service).order_by(Service.id).limit(1))
+
 
 def dashboard_args(src):
     args = {}
@@ -86,48 +167,21 @@ def dashboard_args(src):
     view = src.get("view", "")
     if view in ("waiting", "boarded"):
         args["view"] = view
-    requested = src.get("service_id", type=int)
-    service = next((s for s in BUS_TYPE if s["id"] == requested), None)
-    if service is None: 
-        service = next((s for s in BUS_TYPE
-                        if any(t["status"] == "waiting" and t["service_id"] == s["id"]
-                               for t in TICKETS)), BUS_TYPE[0])
-    args["service_id"] = service["id"]
+    service = default_service(src.get("service_id", type=int))
+    if service:
+        args["service_id"] = service.id
     return args, service
 
-def trip_tickets(args):
-    return [t for t in TICKETS
-            if t["service_id"] == args["service_id"]
-            and (not args.get("origin") or t["origin"] == args["origin"])
-            and (not args.get("destination") or t["destination"] == args["destination"])]
 
-def sort_key(t):
-    return (t["status"] != "called", not t["priority"], t["number"])
-
-def waiting_line(service_id):
-    line = [x for x in TICKETS
-            if x["service_id"] == service_id and x["status"] == "waiting"]
-    line.sort(key=lambda x: (not x["priority"], x["number"]))
-    return line
-
-def ahead_of(t):
-    if t["status"] != "waiting":
-        return None
-    return waiting_line(t["service_id"]).index(t)
-
-def boarding_time_label(service_id):
-    arrival = BUS_ARRIVALS.get(service_id)
-    if not arrival:
-        return None
-    when = datetime.strptime(arrival, "%H:%M") + timedelta(minutes=BOARDING_BUFFER_MIN)
-    return when.strftime("%I:%M %p").lstrip("0")
-
-def est_boarding(t):
-    if t["status"] == "called":
-        return "Now"
-    if t["status"] != "waiting":
-        return "—"
-    return boarding_time_label(t["service_id"]) or "To be announced"
+def trip_tickets_stmt(args):
+    stmt = db.select(Ticket).where(Ticket.service_id == args["service_id"])
+    if args.get("origin"):
+        loc = db.session.scalar(db.select(Location).filter_by(name=args["origin"]))
+        stmt = stmt.where(Ticket.origin_id == (loc.id if loc else -1))
+    if args.get("destination"):
+        loc = db.session.scalar(db.select(Location).filter_by(name=args["destination"]))
+        stmt = stmt.where(Ticket.destination_id == (loc.id if loc else -1))
+    return stmt
 
 def prefill_for(phone, another=False):
     passenger = db.session.scalar(db.select(Passenger).filter_by(phone=phone)) if phone else None
@@ -160,28 +214,29 @@ def ordinal(n):
 
 @app.get("/queue/<int:ticket_id>")
 def ticket(ticket_id):
-    t = next((t for t in TICKETS if t["number"] == ticket_id), None)
-    if t is None:
-        abort(404)
-    ahead = position = 0
-    if t["status"] == "waiting":
-        ahead = waiting_line(t["service_id"]).index(t)
-        position = ahead + 1
-    service = next(s for s in BUS_TYPE if s["id"] == t["service_id"])
-    return render_template("ticket.html", ticket=t, service=service,
-                           ahead=ahead, position=position, est=est_boarding(t))
+    t = db.get_or_404(Ticket, ticket_id)
+    ahead = people_ahead(t)
+    position = ahead + 1 if t.status == "waiting" else 0
+    return render_template(
+        "ticket.html",
+        ticket=t,
+        service=t.service,
+        ahead=ahead,
+        position=position,
+        est=est_boarding(t),
+        schedule=schedule_for(t),
+    )
 
 @app.get("/queue/<int:ticket_id>/status.json")
 def ticket_status(ticket_id):
-    t = next((t for t in TICKETS if t["number"] == ticket_id), None)
-    if t is None:
-        abort(404)
-    ahead = 0
-    if t["status"] == "waiting":
-        ahead = waiting_line(t["service_id"]).index(t)
-    return {"status": t["status"], "ahead": ahead,
-            "updated": t.get("updated"), "notified": t.get("notified"), 
-            "est": est_boarding(t)}
+    t = db.get_or_404(Ticket, ticket_id)
+    return {
+        "status": t.status,
+        "ahead": people_ahead(t),
+        "updated": local_time(t.updated_at),
+        "notified": local_time(t.notified_at),
+        "est": est_boarding(t),
+    }
 
 @app.post("/queue/<int:ticket_id>/leave")
 def leave_queue(ticket_id):
@@ -196,7 +251,7 @@ def leave_queue(ticket_id):
     flash(f"You left the queue. Ticket #{ticket_id} is cancelled.", "info")
     return redirect(url_for("index"))
 
-#See tickets and queue
+#My ticket (passenger will beable to see the ticket they have created)
 @app.get("/my-tickets")
 def my_tickets():
     submitted = "phone" in request.args
@@ -211,61 +266,92 @@ def my_tickets():
         error = "Enter an 11-digit mobile number starting with 09."
     elif phone:
         session["phone"] = phone
-        for t in TICKETS:
-            if t.get("phone") == phone:
-                service = next(s for s in BUS_TYPE if s["id"] == t["service_id"])
-                rows.append({"ticket": t, "service": service, "ahead": ahead_of(t), "est": est_boarding(t)})
-        rows.sort(key=lambda r: (r["ticket"]["status"] not in ("waiting", "called"),
-                                 r["ticket"]["number"]))
-    return render_template("my_tickets.html", phone=phone, error=error, rows=rows,
-                           searched=bool(phone) and error is None)
+        passenger = db.session.scalar(db.select(Passenger).filter_by(phone=phone))
+        if passenger:
+            open_first = case((Ticket.status.in_(["waiting", "called"]), 0), else_=1)
+            tickets = db.session.scalars(
+                db.select(Ticket)
+                .filter_by(passenger_id=passenger.id)
+                .order_by(open_first, Ticket.id)
+            ).all()
+            for t in tickets:
+                rows.append({
+                    "ticket": t,
+                    "service": t.service,
+                    "ahead": people_ahead(t) if t.status == "waiting" else None,
+                    "est": est_boarding(t),
+                })
+    return render_template(
+        "my_tickets.html",
+        phone=phone,
+        error=error,
+        rows=rows,
+        searched=bool(phone) and error is None,
+    )
 
 @app.post("/my-tickets/clear")
 def my_tickets_clear():
     session.pop("phone", None)
     return redirect(url_for("my_tickets"))
 
+# Queue (passenger will be able to see who is ahead of them)
 @app.get("/queue")
 def queue_board():
-    requested = request.args.get("service_id", type=int)
-    service = next((s for s in BUS_TYPE if s["id"] == requested), None)
-    if service is None: 
-        service = next((s for s in BUS_TYPE
-                        if any(t["status"] == "waiting" and t["service_id"] == s["id"]
-                               for t in TICKETS)), BUS_TYPE[0])
-        
+    service = default_service(request.args.get("service_id", type=int))
     origin = request.args.get("origin", "")
     destination = request.args.get("destination", "")
-    on_bus = [t for t in TICKETS if t["service_id"] == service["id"]]
-    route = [t for t in on_bus
-             if (not origin or t["origin"] == origin)
-             and (not destination or t["destination"] == destination)]
-    shown_boarded = sum(1 for t in route if t["status"] == "on-board")
-    shown_waiting = sum(1 for t in route if t["status"] == "waiting")
-    shown_seats_left = max(service["capacity"] - shown_boarded, 0)
-    boarded = sum(1 for t in on_bus if t["status"] == "on-board")
-    called = sorted((t for t in on_bus if t["status"] == "called"),
-                    key=lambda t: t["number"])
-    line = waiting_line(service["id"])
 
-    seats_left = max(service["capacity"] - boarded, 0)
-    open_seats = max(seats_left - len(called), 0)  
+    on_bus = db.session.scalars(
+        db.select(Ticket).where(Ticket.service_id == service.id)
+    ).all()
+    route = [
+        t for t in on_bus
+        if (not origin or t.origin.name == origin)
+        and (not destination or t.destination.name == destination)
+    ]
+
+    shown_boarded = sum(1 for t in route if t.status == "on-board")
+    shown_waiting = sum(1 for t in route if t.status == "waiting")
+    shown_seats_left = max(service.capacity - shown_boarded, 0)
+
+    boarded = sum(1 for t in on_bus if t.status == "on-board")
+    prio_order = case((Ticket.passenger_type.in_(PRIORITY_TYPES), 0), else_=1)
+    called = db.session.scalars(
+        db.select(Ticket)
+        .where(Ticket.service_id == service.id, Ticket.status == "called")
+        .order_by(Ticket.created_at, Ticket.id)
+    ).all()
+    line = db.session.scalars(
+        db.select(Ticket)
+        .where(Ticket.service_id == service.id, Ticket.status == "waiting")
+        .order_by(prio_order, Ticket.created_at, Ticket.id)
+    ).all()
+
+    seats_left = max(service.capacity - boarded, 0)
+    open_seats = max(seats_left - len(called), 0)
     phone = session.get("phone")
+
     def is_mine(t):
-        return bool(phone) and t.get("phone") == phone
+        return bool(phone) and t.passenger.phone == phone
 
-    rows = [{"ticket": t, "called": True, "position": None, "past_cutoff": False,
-             "cutoff_before": False, "mine": is_mine(t)} for t in called]
+    rows = [
+        {"ticket": t, "called": True, "position": None, "past_cutoff": False,
+         "cutoff_before": False, "mine": is_mine(t)}
+        for t in called
+    ]
     for i, t in enumerate(line):
-        rows.append({"ticket": t, "called": False, "position": i + 1,
-                     "past_cutoff": i >= open_seats, "cutoff_before": i == open_seats,
-                     "mine": is_mine(t)})
+        rows.append({
+            "ticket": t, "called": False, "position": i + 1,
+            "past_cutoff": i >= open_seats, "cutoff_before": i == open_seats,
+            "mine": is_mine(t),
+        })
 
-    mine = [r for r in rows if r["mine"]] 
-
-    rows = [r for r in rows
-            if (not origin or r["ticket"]["origin"] == origin)
-            and (not destination or r["ticket"]["destination"] == destination)]
+    mine = [r for r in rows if r["mine"]]
+    rows = [
+        r for r in rows
+        if (not origin or r["ticket"].origin.name == origin)
+        and (not destination or r["ticket"].destination.name == destination)
+    ]
 
     seen_cutoff = False
     for r in rows:
@@ -273,10 +359,21 @@ def queue_board():
         if r["past_cutoff"]:
             seen_cutoff = True
 
-    return render_template("queue.html", service=service, services=BUS_TYPE, rows=rows,
-                           mine=mine, boarded=shown_boarded, seats_left=shown_seats_left,
-                           open_seats=open_seats, waiting=shown_waiting, updated=now_label(),
-                           locations=LOCATIONS, origin=origin, destination=destination)
+    return render_template(
+        "queue.html",
+        service=service,
+        services=all_services(),
+        rows=rows,
+        mine=mine,
+        boarded=shown_boarded,
+        seats_left=shown_seats_left,
+        open_seats=open_seats,
+        waiting=shown_waiting,
+        updated=now_label(),
+        locations=all_locations(),
+        origin=origin,
+        destination=destination,
+    )
 
 #join Form
 @app.get("/join")
@@ -322,8 +419,7 @@ def join():
         errors["trips"] = "That bus is not available with those stops."
 
     if errors:
-        flash("Something went wrong saving your ticket. You may already have an open "
-              "ticket for this trip.", "danger")
+        flash("Please fix the highlighted fields.")
         return render_template("join.html", form=form, errors=errors, **form_options()), 400
 
     passenger = db.session.scalar(db.select(Passenger).filter_by(phone=phone))
@@ -336,7 +432,7 @@ def join():
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
-        flash("Something went wrong saving your ticket. ...", "danger")
+        flash("Something went wrong saving your ticket. You may already have an open ticket for this trip.", "danger")
         return render_template("join.html", form=form, errors={}, **form_options()), 409
 
     session["phone"] = phone
@@ -348,19 +444,31 @@ def join():
 def staff_dashboard():
     args, service = dashboard_args(request.args)
     view = args.get("view", "queue")
-    trip = trip_tickets(args)
-    q = args.get("q", "").lower()
+    q = args.get("q", "").strip()
 
-    def matches(t):
-        return not q or q in t["name"].lower() or q == str(t["number"])
+    base_stmt = trip_tickets_stmt(args)
+    all_trip = db.session.scalars(base_stmt).all()
 
+    status_order = case((Ticket.status == "called", 0), else_=1)
+    prio_order = case((Ticket.passenger_type.in_(PRIORITY_TYPES), 0), else_=1)
+
+    stmt = base_stmt
     if view == "boarded":
-        shown = [t for t in trip if t["status"] == "on-board" and matches(t)]
-        shown.sort(key=lambda t: t["number"])
+        stmt = stmt.where(Ticket.status == "on-board").order_by(Ticket.created_at, Ticket.id)
     else:
         wanted = ("waiting",) if view == "waiting" else ("waiting", "called")
-        shown = [t for t in trip if t["status"] in wanted and matches(t)]
-        shown.sort(key=sort_key)
+        stmt = stmt.where(Ticket.status.in_(wanted)).order_by(
+            status_order, prio_order, Ticket.created_at, Ticket.id
+        )
+
+    if q:
+        stmt = stmt.join(Ticket.passenger)
+        if q.isdigit():
+            stmt = stmt.where(or_(Passenger.name.ilike(f"%{q}%"), Ticket.id == int(q)))
+        else:
+            stmt = stmt.where(Passenger.name.ilike(f"%{q}%"))
+
+    shown = db.session.scalars(stmt).all()
 
     def link(name):
         a = {k: v for k, v in args.items() if k != "view"}
@@ -368,17 +476,28 @@ def staff_dashboard():
             a["view"] = name
         return url_for("staff_dashboard", **a)
 
-    boarded = sum(1 for t in trip if t["status"] == "on-board")
-    waiting = sum(1 for t in trip if t["status"] == "waiting")
-    bus_status = "BOARDING" if any(t["status"] in ("called", "on-board") for t in trip) else "WAITING"
-    return render_template("staff.html", args=args, service=service, services=BUS_TYPE,
-                           locations=LOCATIONS, queue=shown, view=view,
-                           links={"queue": link("queue"), "waiting": link("waiting"),
-                                  "boarded": link("boarded")},
-                           boarded=boarded, seats_left=max(service["capacity"] - boarded, 0),
-                           waiting=waiting, bus_status=bus_status, updated=now_label(), arrival=BUS_ARRIVALS.get(service["id"], ""),
-                           boarding_at=boarding_time_label(service["id"]), buffer=BOARDING_BUFFER_MIN,)
+    boarded = sum(1 for t in all_trip if t.status == "on-board")
+    waiting = sum(1 for t in all_trip if t.status == "waiting")
+    bus_status = "BOARDING" if any(t.status in ("called", "on-board") for t in all_trip) else "WAITING"
 
+    return render_template(
+        "staff.html",
+        args=args,
+        service=service,
+        services=all_services(),
+        locations=all_locations(),
+        queue=shown,
+        view=view,
+        links={"queue": link("queue"), "waiting": link("waiting"), "boarded": link("boarded")},
+        boarded=boarded,
+        seats_left=max(service.capacity - boarded, 0),
+        waiting=waiting,
+        bus_status=bus_status,
+        updated=now_label(),
+        arrival=BUS_ARRIVALS.get(service.id, ""),
+        boarding_at=boarding_time_label(service.id),
+        buffer=BOARDING_BUFFER_MIN,
+    )
 
 @app.post("/staff/call-next")
 def staff_call_next():

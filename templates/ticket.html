@@ -23,14 +23,14 @@
           {{ ticket.status }}
         </span>
         <span id="notified-badge" class="badge rounded-pill border border-dark text-dark px-3"
-              {% if not (ticket.notified and ticket.status == 'waiting') %}hidden{% endif %}>Notified</span>
-        {% if ticket.priority %}
+              {% if not (ticket.notified_at and ticket.status == 'waiting') %}hidden{% endif %}>Notified</span>
+        {% if ticket.is_priority %}
           <span class="badge rounded-pill border border-dark text-dark px-3">Priority</span>
         {% endif %}
       </div>
 
       <hr class="ticket-rule">
-      <p id="updated-text" class="text-center small mb-2">Updated {{ ticket.updated or '—' }}</p>
+      <p id="updated-text" class="text-center small mb-2">Joined {{ ticket.created_at|local }} · Updated {{ ticket.updated_at|local }}</p>
 
       <div class="ticket-notice rounded-3 p-3 small">
         <p id="position-text" class="mb-1">
@@ -44,9 +44,9 @@
           {% endif %}
         </p>
         <p id="announcement" class="mb-1"
-          {% if not (ticket.notified and ticket.status == 'waiting') %}hidden{% endif %}>
+          {% if not (ticket.notified_at and ticket.status == 'waiting') %}hidden{% endif %}>
           <strong>Announcement:</strong> Boarding is starting soon. Please be ready.
-          (<span id="notified-time">{{ ticket.notified }}</span>)
+          (<span id="notified-time">{{ ticket.notified_at|local }}</span>)
         </p>
         <div id="status-note" class="mb-0">
           {% if ticket.status == 'waiting' %}Please wait for its boarding call.
@@ -62,8 +62,8 @@
     <div class="mb-2">
       <div class="small">Trip</div>
       <div class="d-flex gap-2">
-        <span class="t-pill flex-fill">{{ ticket.origin }}</span>
-        <span class="t-pill flex-fill">{{ ticket.destination }}</span>
+        <span class="t-pill flex-fill">{{ ticket.origin.name }}</span>
+        <span class="t-pill flex-fill">{{ ticket.destination.name }}</span>
       </div>
     </div>
 
@@ -74,7 +74,7 @@
       </div>
       <div class="flex-fill">
         <div class="small">Departure Time</div>
-        <span class="t-pill">{{ ticket.departure_time or '—' }}</span>
+        <span class="t-pill">{{ schedule.departure_time|local if schedule and schedule.departure_time else '—' }}</span>
       </div>
     </div>
 
@@ -87,7 +87,7 @@
       <div class="small">Passenger</div>
       <div class="d-flex gap-2">
         <span class="t-pill flex-fill">{{ ticket.passenger_type }}</span>
-        <span class="t-pill">{{ 'Priority' if ticket.priority else 'Non-Priority' }}</span>
+        <span class="t-pill">{{ 'Priority' if ticket.is_priority else 'Non-Priority' }}</span>
       </div>
     </div>
 
@@ -95,7 +95,7 @@
 
     <div>
       <div class="small">Name</div>
-      <span class="t-pill">{{ ticket.name }}</span>
+      <span class="t-pill">{{ ticket.passenger.name }}</span>
     </div>
 
   </div>
@@ -197,7 +197,7 @@
 
       document.getElementById("status-note").textContent = NOTES[data.status] || "";
       if (data.updated) {
-        document.getElementById("updated-text").textContent = "Updated " + data.updated;
+        document.getElementById("updated-text").textContent = "Joined {{ ticket.created_at|local }} · Updated " + data.updated;
         document.getElementById("est-boarding").textContent = data.est;
       }
     } catch (err) {

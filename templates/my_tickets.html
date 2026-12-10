@@ -33,14 +33,14 @@
         <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
           <div>
             <h2 class="h4 fw-bold mb-0"># {{ t.id }}</h2>
-            <div class="fw-semibold">{{ t.name }}</div>
+            <div class="fw-semibold">{{ t.passenger.name }}</div>
           </div>
           <span class="js-status badge rounded-pill text-uppercase px-3 text-bg-{{ badge.get(t.status, 'secondary') }}">{{ t.status }}</span>
         </div>
 
-        <p class="small mb-1">{{ t.origin }} to {{ t.destination }}</p>
+        <p class="small mb-1">{{ t.origin.name }} to {{ t.destination.name }}</p>
         <p class="small mb-2">{{ r.service.bus_type }} | {{ r.service.trips }}
-          {% if t.priority %}· <strong>Priority</strong>{% endif %}</p>
+          {% if t.is_priority %}· <strong>Priority</strong>{% endif %}</p>
 
         <p class="js-position fw-semibold mb-3">
           {% if t.status == 'waiting' %}
@@ -49,7 +49,7 @@
         </p>
 
         <a class="btn btn-dark w-100" href="{{ url_for('ticket', ticket_id=t.id) }}"
-           aria-label="View ticket {{ t.id }} for {{ t.name }}">View ticket</a>
+           aria-label="View ticket {{ t.id }} for {{ t.passenger.name }}">View ticket</a>
       </div>
     </div>
   </div>

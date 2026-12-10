@@ -138,13 +138,16 @@
       <div class="d-flex justify-content-between align-items-start gap-2">
         <div class="d-flex align-items-center gap-3">
           <span class="display-6 fw-bold text-nowrap"># {{ t.id }}</span>
-          <h3 class="h4 fw-bold mb-0">{{ t.name }}</h3>
+          <div>
+            <h3 class="h4 fw-bold mb-0">{{ t.passenger.name }}</h3>
+            <div class="small text-body-secondary">Joined {{ t.created_at|local }}</div>
+          </div>
         </div>
         <div class="d-flex flex-column align-items-end gap-1">
           <span class="badge rounded-pill {{ 'text-bg-info' if t.status == 'called' else 'text-bg-secondary' }}">
             {{ t.status|capitalize }}
           </span>
-          {% if t.notified and t.status == 'waiting' %}
+          {% if t.notified_at and t.status == 'waiting' %}
             <span class="badge rounded-pill border border-dark text-dark">Notified</span>
           {% endif %}
         </div>
@@ -153,7 +156,7 @@
       <hr>
       <div class="d-flex justify-content-center flex-wrap gap-2">
         <span class="badge rounded-pill text-bg-secondary px-3">{{ t.passenger_type }}</span>
-        {% if t.priority %}
+        {% if t.is_priority %}
           <span class="badge rounded-pill border border-dark text-dark px-3">PRIORITY</span>
         {% else %}
           <span class="badge rounded-pill border border-secondary text-body-secondary px-3">Non-Priority</span>
@@ -195,6 +198,7 @@
         <th scope="col">Name</th>
         <th scope="col">Passenger</th>
         <th scope="col">Priority</th>
+        <th scope="col">Joined</th>
         <th scope="col">{{ 'Status' if view == 'boarded' else 'Actions' }}</th>
       </tr>
     </thead>
@@ -203,12 +207,13 @@
       <tr class="{{ 'table-active' if loop.first and view != 'boarded' }}">
         <th scope="row"># {{ t.id }}</th>
         <td class="text-start fw-semibold">
-          {{ t.name }}
+          {{ t.passenger.name }}
           {% if t.status == 'called' %}<span class="badge text-bg-info">Called</span>{% endif %}
-          {% if t.notified and t.status == 'waiting' %}<span class="badge border border-dark text-dark">Notified</span>{% endif %}
+          {% if t.notified_at and t.status == 'waiting' %}<span class="badge border border-dark text-dark">Notified</span>{% endif %}
         </td>
         <td><span class="badge rounded-pill text-bg-secondary px-3">{{ t.passenger_type }}</span></td>
-        <td>{% if t.priority %}<strong>PRIORITY</strong>{% else %}<small>Non-Priority</small>{% endif %}</td>
+        <td>{% if t.is_priority %}<strong>PRIORITY</strong>{% else %}<small>Non-Priority</small>{% endif %}</td>
+        <td>{{ t.created_at|local }}</td>
         <td class="text-nowrap">
           {% if view == 'boarded' %}
             On board

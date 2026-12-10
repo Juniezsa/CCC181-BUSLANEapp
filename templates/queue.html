@@ -92,10 +92,10 @@
         <th scope="row"># {{ t.id }}
           {% if r.mine %}<span class="badge text-bg-dark ms-1">You</span>{% endif %}
         </th>
-        <td>{{ t.origin }} to {{ t.destination }}</td>
+        <td>{{ t.origin.name }} to {{ t.destination.name }}</td>
 
         <td>
-          {% if t.priority %}<strong>Priority</strong> <small>({{ t.passenger_type }})</small>
+          {% if t.is_priority %}<strong>Priority</strong> <small>({{ t.passenger_type }})</small>
           {% else %}<small>Non-Priority</small>{% endif %}
         </td>
         <td>
