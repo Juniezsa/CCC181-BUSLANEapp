@@ -137,7 +137,7 @@
     <div class="card-body">
       <div class="d-flex justify-content-between align-items-start gap-2">
         <div class="d-flex align-items-center gap-3">
-          <span class="display-6 fw-bold text-nowrap"># {{ t.number }}</span>
+          <span class="display-6 fw-bold text-nowrap"># {{ t.id }}</span>
           <h3 class="h4 fw-bold mb-0">{{ t.name }}</h3>
         </div>
         <div class="d-flex flex-column align-items-end gap-1">
@@ -164,16 +164,16 @@
       <hr>
       <div class="d-flex gap-2">
         <form method="post" class="flex-fill"
-              action="{{ url_for('staff_action', ticket_id=t.number, action='board') }}">
+              action="{{ url_for('staff_action', ticket_id=t.id, action='board') }}">
           {{ hidden(args) }}
           <button type="submit" class="btn btn-dark w-100"
-                  aria-label="Mark ticket {{ t.number }} as boarded">Boarded</button>
+                  aria-label="Mark ticket {{ t.id }} as boarded">Boarded</button>
         </form>
         <form method="post" class="flex-fill"
-              action="{{ url_for('staff_action', ticket_id=t.number, action='no-show') }}">
+              action="{{ url_for('staff_action', ticket_id=t.id, action='no-show') }}">
           {{ hidden(args) }}
           <button type="submit" class="btn btn-outline-dark w-100"
-                  aria-label="Mark ticket {{ t.number }} as no-show">No-Show</button>
+                  aria-label="Mark ticket {{ t.id }} as no-show">No-Show</button>
         </form>
       </div>
       {% endif %}
@@ -201,7 +201,7 @@
     <tbody>
       {% for t in queue %}
       <tr class="{{ 'table-active' if loop.first and view != 'boarded' }}">
-        <th scope="row"># {{ t.number }}</th>
+        <th scope="row"># {{ t.id }}</th>
         <td class="text-start fw-semibold">
           {{ t.name }}
           {% if t.status == 'called' %}<span class="badge text-bg-info">Called</span>{% endif %}
@@ -214,16 +214,16 @@
             On board
           {% else %}
           <form method="post" class="d-inline"
-                action="{{ url_for('staff_action', ticket_id=t.number, action='board') }}">
+                action="{{ url_for('staff_action', ticket_id=t.id, action='board') }}">
             {{ hidden(args) }}
             <button type="submit" class="btn btn-sm btn-dark"
-                    aria-label="Mark ticket {{ t.number }} as boarded">Boarded</button>
+                    aria-label="Mark ticket {{ t.id }} as boarded">Boarded</button>
           </form>
           <form method="post" class="d-inline"
-                action="{{ url_for('staff_action', ticket_id=t.number, action='no-show') }}">
+                action="{{ url_for('staff_action', ticket_id=t.id, action='no-show') }}">
             {{ hidden(args) }}
             <button type="submit" class="btn btn-sm btn-outline-dark"
-                    aria-label="Mark ticket {{ t.number }} as no-show">No-Show</button>
+                    aria-label="Mark ticket {{ t.id }} as no-show">No-Show</button>
           </form>
           {% endif %}
         </td>

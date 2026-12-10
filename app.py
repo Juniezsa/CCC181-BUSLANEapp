@@ -57,40 +57,19 @@ STOP_TYPES = ["Non-Stop", "Regular Trip", "5 Stops"]
 PASSENGER_TYPES = ["Regular", "Student", "Senior Citizen", "PWD"]
 PRIORITY_TYPES = {"Senior Citizen", "PWD"}  # boarded first / seated at the front
 
-# Which bus + stops combinations actually exist.
-BUS_TYPE = [
-    {"id": 1, "bus_type": "Air Con", "trips": "Non-Stop", "capacity": 45},
-    {"id": 2, "bus_type": "Air Con", "trips": "Regular Trip", "capacity": 45},
-    {"id": 3, "bus_type": "Non-Aircon", "trips": "Regular Trip", "capacity": 30},
-    {"id": 4, "bus_type": "Non-Aircon", "trips": "5 Stops", "capacity": 30},
-]
-
 # Staff Dashboard
 STAFF_ACTIONS = {"call": "called", "board": "on-board", "no-show": "no-show"}
 
-# Status: waiting, called, on-board, in route, arrived, left, no-show
-TICKETS = [
-    {"number": 1, "name": "Denice Agoncillo", "service_id": 1, "departure_time": "04:00 AM",
-     "origin": "CDO", "destination": "Iligan",
-     "passenger_type": "Student", "priority": False, "status": "arrived"},
-    {"number": 2, "name": "Mark Johnson", "service_id": 1, "departure_time": "04:00 AM",
-     "origin": "CDO", "destination": "Iligan",
-     "passenger_type": "PWD", "priority": True, "status": "arrived"},
-    {"number": 3, "name": "John Doe", "service_id": 2, "departure_time": "09:00 AM",
-     "origin": "CDO", "destination": "Iligan",
-     "passenger_type": "Regular", "priority": False, "status": "on-board"},
-    {"number": 4, "name": "Jane Smith", "service_id": 3, "departure_time": "10:00 AM",
-     "origin": "CDO", "destination": "Iligan",
-     "passenger_type": "Senior Citizen", "priority": True, "status": "waiting"},
-]
 
 BOARDING_BUFFER_MIN = 10  
 BUS_ARRIVALS = {} 
 
 def form_options():
+    locations = db.session.scalars(db.select(Location.name).order_by(Location.id)).all()
+    services = db.session.scalars(db.select(Service).order_by(Service.id)).all()
     bus_options = {}
-    for s in BUS_TYPE:
-        bus_options.setdefault(s["bus_type"], []).append(s["trips"])
+    for s in services:
+        bus_options.setdefault(s.bus_type, []).append(s.trips)
     return dict(locations=LOCATIONS, bus_kinds=BUS_KINDS,
                 stop_types=STOP_TYPES, passenger_types=PASSENGER_TYPES,
                 bus_options=bus_options)
@@ -151,17 +130,19 @@ def est_boarding(t):
     return boarding_time_label(t["service_id"]) or "To be announced"
 
 def prefill_for(phone, another=False):
-    mine = [t for t in TICKETS if t.get("phone") == phone]
-    if not mine:
+    passenger = db.session.scalar(db.select(Passenger).filter_by(phone=phone)) if phone else None
+    if passenger is None:
         return {"phone": phone} if phone else {}
-    first, last = mine[0], mine[-1]
-    service = next(s for s in BUS_TYPE if s["id"] == last["service_id"])
+    last = db.session.scalar(
+        db.select(Ticket).filter_by(passenger_id=passenger.id).order_by(Ticket.id.desc()))
+    if last is None:
+        return {"phone": phone, "name": passenger.name}
     form = {"phone": phone,
-            "origin": last["origin"], "destination": last["destination"],
-            "bus_type": service["bus_type"], "trips": service["trips"]}
+            "origin": last.origin.name, "destination": last.destination.name,
+            "bus_type": last.service.bus_type, "trips": last.service.trips}
     if not another: 
-        form["name"] = first["name"]
-        form["passenger_type"] = first["passenger_type"]
+        form["name"] = passenger.name
+        form["passenger_type"] = last.passenger_type
     return form
 
 @app.route("/")
@@ -309,22 +290,26 @@ def join():
     form = request.form
     name = form.get("name", "").strip()
     phone = re.sub(r"[\s-]", "", form.get("phone", ""))
-    origin = form.get("origin", "")
-    destination = form.get("destination", "")
+    origin_name = form.get("origin", "")
+    destination_name = form.get("destination", "")
     bus_type = form.get("bus_type", "")
     trips = form.get("trips", "")
     passenger_type = form.get("passenger_type", "")
 
+    origin = db.session.scalar(db.select(Location).filter_by(name=origin_name))
+    destination = db.session.scalar(db.select(Location).filter_by(name=destination_name))
+    service = db.session.scalar(db.select(Service).filter_by(bus_type=bus_type, trips=trips))
+
     errors = {}
-    if not name:
-        errors["name"] = "Enter your name."
+    if not name or len(name) > 120:
+        errors["name"] = "Enter your name (up to 120 characters)."
     if not re.fullmatch(r"09\d{9}", phone):
         errors["phone"] = "Enter an 11-digit mobile number starting with 09."
-    if origin not in LOCATIONS:
+    if origin is None:
         errors["origin"] = "Choose where you are leaving from."
-    if destination not in LOCATIONS:
+    if destination is None:
         errors["destination"] = "Choose your destination."
-    elif destination == origin:
+    elif destination_name == origin_name:
         errors["destination"] = "Destination must be different from the starting point."
     if bus_type not in BUS_KINDS:
         errors["bus_type"] = "Choose a bus."
@@ -333,25 +318,30 @@ def join():
     if passenger_type not in PASSENGER_TYPES:
         errors["passenger_type"] = "Choose a passenger type."
 
-    service = next((s for s in BUS_TYPE
-                    if s["bus_type"] == bus_type and s["trips"] == trips), None)
     if service is None and "bus_type" not in errors and "trips" not in errors:
         errors["trips"] = "That bus is not available with those stops."
 
     if errors:
-        flash("Please fix the highlighted fields.", "danger")
+        flash("Something went wrong saving your ticket. You may already have an open "
+              "ticket for this trip.", "danger")
         return render_template("join.html", form=form, errors=errors, **form_options()), 400
 
-    number = TICKETS[-1]["number"] + 1 if TICKETS else 1
-    TICKETS.append({"number": number, "name": name, "phone": phone,
-                    "service_id": service["id"], "origin": origin,
-                    "destination": destination, "passenger_type": passenger_type,
-                    "priority": passenger_type in PRIORITY_TYPES,
-                    "status": "waiting",
-                    "updated": now_label()})   
+    passenger = db.session.scalar(db.select(Passenger).filter_by(phone=phone))
+    if passenger is None:
+        passenger = Passenger(name=name, phone=phone)
+    ticket = Ticket(passenger=passenger, service=service, origin=origin,
+                    destination=destination, passenger_type=passenger_type)
+    db.session.add(ticket)
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        flash("Something went wrong saving your ticket. ...", "danger")
+        return render_template("join.html", form=form, errors={}, **form_options()), 409
+
     session["phone"] = phone
-    flash(f"You joined the queue. Your ticket is #{number}.", "success")
-    return redirect(url_for("ticket", ticket_id=number))
+    flash(f"You joined the queue. Your ticket is #{ticket.id}.", "success")
+    return redirect(url_for("ticket", ticket_id=ticket.id))
 
 #Staff Dashboard
 @app.get("/staff")

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Ticket #{{ ticket.number }} · BUSLANE{% endblock %}
+{% block title %}Ticket #{{ ticket.id }} · BUSLANE{% endblock %}
 
 {% block content %}
 {% set badge = {'waiting': 'warning', 'called': 'info', 'on-board': 'primary',
@@ -13,7 +13,7 @@
   <div class="card-body px-4">
 
     <h2 class="ticket-title h3 fw-bold text-center text-body pb-1 mb-3">Ticket</h2>
-    <p class="ticket-number text-center fw-bold mb-3"># {{ ticket.number }}</p>
+    <p class="ticket-number text-center fw-bold mb-3"># {{ ticket.id }}</p>
 
     <div id="live-status" aria-live="polite">
       <div class="text-center mb-3">
@@ -120,11 +120,11 @@
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <div class="modal-body">
-            Ticket #{{ ticket.number }} will be cancelled and you will lose your place in line.
+            Ticket #{{ ticket.id }} will be cancelled and you will lose your place in line.
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal">Stay in queue</button>
-            <form method="post" action="{{ url_for('leave_queue', ticket_id=ticket.number) }}">
+            <form method="post" action="{{ url_for('leave_queue', ticket_id=ticket.id) }}">
               <button type="submit" class="btn btn-danger">Yes, leave</button>
             </form>
           </div>
@@ -137,7 +137,7 @@
 
 {% block scripts %}
 <script>
-  const statusUrl = "{{ url_for('ticket_status', ticket_id=ticket.number) }}";
+  const statusUrl = "{{ url_for('ticket_status', ticket_id=ticket.id) }}";
   const BADGE = {
     "waiting": "warning", "called": "info", "on-board": "primary",
     "in route": "info", "arrived": "success", "left": "secondary", "no-show": "danger"

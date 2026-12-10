@@ -50,7 +50,7 @@
   <strong>Your place</strong>
   <ul class="mb-0">
     {% for r in mine %}
-    <li>Ticket # {{ r.ticket.number }}:
+    <li>Ticket # {{ r.ticket.id }}:
       {% if r.called %}Called. Please proceed to boarding.
       {% else %}{{ r.position|ordinal }} in line
         {% if r.past_cutoff %}· past the seat cut-off, you may need the next bus
@@ -89,7 +89,7 @@
       {% endif %}
       <tr class="{{ 'table-active' if r.mine }}">
         <td>{% if r.called %}Called{% else %}{{ r.position|ordinal }}{% endif %}</td>
-        <th scope="row"># {{ t.number }}
+        <th scope="row"># {{ t.id }}
           {% if r.mine %}<span class="badge text-bg-dark ms-1">You</span>{% endif %}
         </th>
         <td>{{ t.origin }} to {{ t.destination }}</td>
