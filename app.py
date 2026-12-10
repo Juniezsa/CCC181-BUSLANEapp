@@ -14,6 +14,7 @@ from flask_migrate import Migrate
 from sqlalchemy import and_, case, func, or_
 from sqlalchemy.exc import IntegrityError
 from queries import (bus_utilization, call_next as call_next_ticket, waiting_list, queue_position, services_today, daily_summary)
+from api import api
 
 from models import BoardingSchedule, Location, Passenger, Service, Ticket, db
 
@@ -26,6 +27,7 @@ app.config["SQLALCHEMY_ECHO"] = os.environ.get("SQLALCHEMY_ECHO") == "1"
 
 db.init_app(app)
 migrate = Migrate(app, db)
+app.register_blueprint(api)
 PH_TIME = timezone(timedelta(hours=8))  # Philippine time has no daylight saving
 
 
