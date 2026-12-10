@@ -178,6 +178,13 @@
           <button type="submit" class="btn btn-outline-dark w-100"
                   aria-label="Mark ticket {{ t.id }} as no-show">No-Show</button>
         </form>
+        <form method="post"
+              action="{{ url_for('delete_ticket', ticket_id=t.id) }}"
+              data-confirm="Delete ticket #{{ t.id }}? This cannot be undone.">
+          {{ hidden(args) }}
+          <button type="submit" class="btn btn-outline-danger"
+                  aria-label="Delete ticket {{ t.id }}">Delete</button>
+        </form>
       </div>
       {% endif %}
     </div>
@@ -229,6 +236,13 @@
             {{ hidden(args) }}
             <button type="submit" class="btn btn-sm btn-outline-dark"
                     aria-label="Mark ticket {{ t.id }} as no-show">No-Show</button>
+          </form>
+          <form method="post" class="d-inline"
+                action="{{ url_for('delete_ticket', ticket_id=t.id) }}"
+                data-confirm="Delete ticket #{{ t.id }}? This cannot be undone.">
+            {{ hidden(args) }}
+            <button type="submit" class="btn btn-sm btn-outline-danger"
+                    aria-label="Delete ticket {{ t.id }}">Delete</button>
           </form>
           {% endif %}
         </td>

@@ -37,10 +37,16 @@
         <div class="d-flex align-items-center gap-3 ms-auto">
           <a class="btn btn-dark rounded-pill btn-sm px-3 {% if request.endpoint in ('join_form', 'join') %}active{% endif %}"
             {% if request.endpoint in ('join_form', 'join') %}aria-current="page"{% endif %}
-            href="{{ url_for('join_form') }}">Join Queue</a>
+            href="{{ url_for('join_form') }}">Join Queue
+          </a>
           <a class="nav-link buslane-staff {% if request.endpoint == 'staff_dashboard' %}active{% endif %}"
             {% if request.endpoint == 'staff_dashboard' %}aria-current="page"{% endif %}
-            href="{{ url_for('staff_dashboard') }}">Staff Dashboard</a>
+            href="{{ url_for('staff_dashboard') }}">Staff Dashboard
+          </a>
+          <a class="nav-link buslane-staff {% if request.endpoint == 'services_list' %}active{% endif %}"
+            {% if request.endpoint == 'services_list' %}aria-current="page"{% endif %}
+            href="{{ url_for('services_list') }}">Manage Services
+          </a>
         </div>
       </div>
     </div>

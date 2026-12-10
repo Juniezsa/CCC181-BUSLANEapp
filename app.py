@@ -71,7 +71,7 @@ BUS_ARRIVALS = {}
 
 def form_options():
     locations = db.session.scalars(db.select(Location.name).order_by(Location.id)).all()
-    services = db.session.scalars(db.select(Service).order_by(Service.id)).all()
+    services = active_services()
     bus_options = {}
     for s in services:
         bus_options.setdefault(s.bus_type, []).append(s.trips)
@@ -85,6 +85,9 @@ def now_label():
 def all_services():
     return db.session.scalars(db.select(Service).order_by(Service.id)).all()
 
+def active_services():
+    stmt = db.select(Service).filter_by(is_active=True).order_by(Service.id)
+    return db.session.scalars(stmt).all()
 
 def all_locations():
     return db.session.scalars(db.select(Location.name).order_by(Location.id)).all()
@@ -240,14 +243,13 @@ def ticket_status(ticket_id):
 
 @app.post("/queue/<int:ticket_id>/leave")
 def leave_queue(ticket_id):
-    t = next((t for t in TICKETS if t["number"] == ticket_id), None)
-    if t is None:
-        abort(404)
-    if t["status"] != "waiting":
+    t = db.get_or_404(Ticket, ticket_id)
+    if t.status != "waiting":
         flash("This ticket can no longer leave the queue.", "warning")
         return redirect(url_for("ticket", ticket_id=ticket_id))
-    t["status"] = "left"
-    t["updated"] = now_label()
+    t.status = "left"  # soft delete: the row stays for reports
+    t.updated_at = func.now()
+    db.session.commit()
     flash(f"You left the queue. Ticket #{ticket_id} is cancelled.", "info")
     return redirect(url_for("index"))
 
@@ -415,11 +417,11 @@ def join():
     if passenger_type not in PASSENGER_TYPES:
         errors["passenger_type"] = "Choose a passenger type."
 
-    if service is None and "bus_type" not in errors and "trips" not in errors:
+    if (service is None or not service.is_active) and "bus_type" not in errors and "trips" not in errors:
         errors["trips"] = "That bus is not available with those stops."
 
     if errors:
-        flash("Please fix the highlighted fields.")
+        flash("Please fix the highlighted fields.", "danger")
         return render_template("join.html", form=form, errors=errors, **form_options()), 400
 
     passenger = db.session.scalar(db.select(Passenger).filter_by(phone=phone))
@@ -502,13 +504,20 @@ def staff_dashboard():
 @app.post("/staff/call-next")
 def staff_call_next():
     args, _ = dashboard_args(request.form)
-    waiting = [t for t in trip_tickets(args) if t["status"] == "waiting"]
-    waiting.sort(key=sort_key)
-    if waiting:
-        t = waiting[0]
-        t["status"] = "called"
-        t["updated"] = now_label()
-        flash(f"Ticket #{t['number']} called.", "info")
+    prio_order = case((Ticket.passenger_type.in_(PRIORITY_TYPES), 0), else_=1)
+    stmt = (
+        trip_tickets_stmt(args)
+        .where(Ticket.status == "waiting")
+        .order_by(prio_order, Ticket.created_at, Ticket.id)
+        .limit(1)
+    )
+    t = db.session.scalar(stmt)
+    if t:
+        t.status = "called"
+        t.called_at = func.now()
+        t.updated_at = func.now()
+        db.session.commit()
+        flash(f"Ticket #{t.id} called.", "info")
     else:
         flash("No one is waiting.", "warning")
     return redirect(url_for("staff_dashboard", **args))
@@ -516,10 +525,14 @@ def staff_call_next():
 @app.post("/staff/notify-all")
 def staff_notify_all():
     args, _ = dashboard_args(request.form)
-    waiting = [t for t in trip_tickets(args) if t["status"] == "waiting"]
+    waiting = db.session.scalars(
+        trip_tickets_stmt(args).where(Ticket.status == "waiting")
+    ).all()
     for t in waiting:
-        t["notified"] = now_label()
+        t.notified_at = func.now()
+        t.updated_at = func.now()
     if waiting:
+        db.session.commit()
         flash(f"Notified {len(waiting)} waiting passenger(s).", "info")
     else:
         flash("No one is waiting.", "warning")
@@ -530,7 +543,7 @@ def staff_set_arrival():
     args, service = dashboard_args(request.form)
     value = request.form.get("arrival", "").strip()
     if not value:
-        BUS_ARRIVALS.pop(service["id"], None)
+        BUS_ARRIVALS.pop(service.id, None)
         flash("Bus arrival time cleared.", "info")
     else:
         try:
@@ -538,22 +551,151 @@ def staff_set_arrival():
         except ValueError:
             flash("Enter a valid time.", "danger")
             return redirect(url_for("staff_dashboard", **args))
-        BUS_ARRIVALS[service["id"]] = value
-        flash(f"Passengers now see boarding at about {boarding_time_label(service['id'])}.", "info")
+        BUS_ARRIVALS[service.id] = value
+        flash(f"Passengers now see boarding at about {boarding_time_label(service.id)}.", "info")
     return redirect(url_for("staff_dashboard", **args))
 
 @app.post("/staff/tickets/<int:ticket_id>/<action>")
 def staff_action(ticket_id, action):
     new_status = STAFF_ACTIONS.get(action)
-    t = next((t for t in TICKETS if t["number"] == ticket_id), None)
-    if t is None or new_status is None:
+    if new_status is None:
         abort(404)
-    t["status"] = new_status
-    t["updated"] = now_label()
+    t = db.get_or_404(Ticket, ticket_id)
+    t.status = new_status
+    if new_status == "called":
+        t.called_at = func.now()
+    t.updated_at = func.now()
+    db.session.commit()
     flash(f"Ticket #{ticket_id} marked {new_status}.", "info")
     args, _ = dashboard_args(request.form)
     return redirect(url_for("staff_dashboard", **args))
 
+@app.post("/staff/tickets/<int:ticket_id>/delete")
+def delete_ticket(ticket_id):
+    t = db.get_or_404(Ticket, ticket_id)
+    db.session.delete(t)  # hard delete: the row is gone for good
+    db.session.commit()
+    flash(f"Ticket #{ticket_id} was deleted.", "warning")
+    args, _ = dashboard_args(request.form)
+    return redirect(url_for("staff_dashboard", **args))
+
+# Manage Services & Boarding Schedules
+@app.get("/staff/services")
+def services_list():
+    schedules = db.session.scalars(
+        db.select(BoardingSchedule).order_by(BoardingSchedule.boarding_time)
+    ).all()
+    locations = db.session.scalars(db.select(Location).order_by(Location.id)).all()
+    return render_template(
+        "services.html",
+        services=all_services(),
+        schedules=schedules,
+        locations=locations,
+        bus_kinds=BUS_KINDS,
+        stop_types=STOP_TYPES,
+    )
+
+
+@app.post("/staff/services")
+def service_create():
+    bus_type = request.form.get("bus_type", "").strip()
+    trips = request.form.get("trips", "").strip()
+    capacity = request.form.get("capacity", type=int)
+    if bus_type not in BUS_KINDS or trips not in STOP_TYPES or not capacity or capacity <= 0:
+        flash("Choose a valid bus type, stops, and seat capacity greater than 0.", "danger")
+        return redirect(url_for("services_list"))
+    db.session.add(Service(bus_type=bus_type, trips=trips, capacity=capacity))
+    try:
+        db.session.commit()
+        flash(f"Service “{bus_type} | {trips}” added.", "success")
+    except IntegrityError:
+        db.session.rollback()
+        flash(f"A service for “{bus_type} | {trips}” already exists.", "danger")
+    return redirect(url_for("services_list"))
+
+
+@app.post("/staff/services/<int:service_id>/edit")
+def service_edit(service_id):
+    s = db.get_or_404(Service, service_id)
+    bus_type = request.form.get("bus_type", "").strip()
+    trips = request.form.get("trips", "").strip()
+    capacity = request.form.get("capacity", type=int)
+    if bus_type not in BUS_KINDS or trips not in STOP_TYPES or not capacity or capacity <= 0:
+        flash("Choose a valid bus type, stops, and seat capacity greater than 0.", "danger")
+        return redirect(url_for("services_list"))
+    s.bus_type = bus_type
+    s.trips = trips
+    s.capacity = capacity
+    s.is_active = request.form.get("is_active") == "on"
+    try:
+        db.session.commit()
+        flash(f"Service “{s.bus_type} | {s.trips}” updated.", "success")
+    except IntegrityError:
+        db.session.rollback()
+        flash(f"A service for “{bus_type} | {trips}” already exists.", "danger")
+    return redirect(url_for("services_list"))
+
+
+@app.post("/staff/services/<int:service_id>/delete")
+def service_delete(service_id):
+    s = db.get_or_404(Service, service_id)
+    if s.tickets or s.schedules:
+        flash(f"“{s.bus_type} | {s.trips}” has tickets or schedules, so it cannot be deleted. Turn it off instead.", "danger")
+        return redirect(url_for("services_list"))
+    db.session.delete(s)
+    db.session.commit()
+    flash(f"Service “{s.bus_type} | {s.trips}” deleted.", "warning")
+    return redirect(url_for("services_list"))
+
+
+@app.post("/staff/schedules")
+def schedule_save():
+    service_id = request.form.get("service_id", type=int)
+    origin_id = request.form.get("origin_id", type=int)
+    destination_id = request.form.get("destination_id", type=int)
+    boarding_raw = request.form.get("boarding_time", "").strip()
+    departure_raw = request.form.get("departure_time", "").strip()
+
+    if not service_id or not origin_id or not destination_id or origin_id == destination_id or not boarding_raw:
+        flash("Choose a bus, two different locations, and a boarding time.", "danger")
+        return redirect(url_for("services_list"))
+
+    try:
+        boarding_dt = datetime.fromisoformat(boarding_raw).replace(tzinfo=PH_TIME)
+        departure_dt = datetime.fromisoformat(departure_raw).replace(tzinfo=PH_TIME) if departure_raw else None
+    except ValueError:
+        flash("Enter valid date and time values.", "danger")
+        return redirect(url_for("services_list"))
+
+    if departure_dt and departure_dt <= boarding_dt:
+        flash("Departure time must be after boarding time.", "danger")
+        return redirect(url_for("services_list"))
+
+    sched = db.session.scalar(
+        db.select(BoardingSchedule).filter_by(
+            service_id=service_id, origin_id=origin_id, destination_id=destination_id
+        )
+    )
+    if sched is None:
+        sched = BoardingSchedule(
+            service_id=service_id,
+            origin_id=origin_id,
+            destination_id=destination_id,
+            boarding_time=boarding_dt,
+            departure_time=departure_dt,
+        )
+        db.session.add(sched)
+    else:
+        sched.boarding_time = boarding_dt
+        sched.departure_time = departure_dt
+
+    try:
+        db.session.commit()
+        flash("Boarding schedule saved.", "success")
+    except IntegrityError:
+        db.session.rollback()
+        flash("Could not save boarding schedule.", "danger")
+    return redirect(url_for("services_list"))
 
 if __name__ == "__main__":
     # Lets you also start the app with: python app.py

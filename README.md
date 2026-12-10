@@ -41,3 +41,6 @@ flask --app app run --debug
 ```
  http://127.0.0.1:5000
 ```
+
+## Known Limitations
+- **Open staff routes:** The staff pages (`/staff` and `/staff/services`) and their actions are currently accessible without a login. Staff authentication and route protection are tracked in the `Protect staff routes (Week 11)` issue and will be added in Week 11.
