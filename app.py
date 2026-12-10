@@ -13,6 +13,7 @@ from flask import Flask, abort, flash, redirect, render_template, request, sessi
 from flask_migrate import Migrate
 from sqlalchemy import and_, case, func, or_
 from sqlalchemy.exc import IntegrityError
+from queries import waiting_list
 
 from models import BoardingSchedule, Location, Passenger, Service, Ticket, db
 
@@ -448,29 +449,15 @@ def staff_dashboard():
     view = args.get("view", "queue")
     q = args.get("q", "").strip()
 
-    base_stmt = trip_tickets_stmt(args)
-    all_trip = db.session.scalars(base_stmt).all()
+    shown = waiting_list(
+        service_id=service.id if service else None,
+        origin=args.get("origin"),
+        destination=args.get("destination"),
+        view=view,
+        q=q,
+    )
 
-    status_order = case((Ticket.status == "called", 0), else_=1)
-    prio_order = case((Ticket.passenger_type.in_(PRIORITY_TYPES), 0), else_=1)
-
-    stmt = base_stmt
-    if view == "boarded":
-        stmt = stmt.where(Ticket.status == "on-board").order_by(Ticket.created_at, Ticket.id)
-    else:
-        wanted = ("waiting",) if view == "waiting" else ("waiting", "called")
-        stmt = stmt.where(Ticket.status.in_(wanted)).order_by(
-            status_order, prio_order, Ticket.created_at, Ticket.id
-        )
-
-    if q:
-        stmt = stmt.join(Ticket.passenger)
-        if q.isdigit():
-            stmt = stmt.where(or_(Passenger.name.ilike(f"%{q}%"), Ticket.id == int(q)))
-        else:
-            stmt = stmt.where(Passenger.name.ilike(f"%{q}%"))
-
-    shown = db.session.scalars(stmt).all()
+    all_trip = db.session.scalars(trip_tickets_stmt(args)).all()
 
     def link(name):
         a = {k: v for k, v in args.items() if k != "view"}
