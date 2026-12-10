@@ -37,7 +37,7 @@ class Service(db.Model):
     bus_type: Mapped[str] = mapped_column(String(20))
     trips: Mapped[str] = mapped_column(String(20))
     capacity: Mapped[int]
-    is_active: Mapped[bool] = mapped_column(default=True, server_default=text("true"))
+    # is_active is added in Part 9d as the second migration
 
     tickets: Mapped[list["Ticket"]] = relationship(back_populates="service")
     schedules: Mapped[list["BoardingSchedule"]] = relationship(back_populates="service")

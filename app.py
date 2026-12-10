@@ -26,6 +26,30 @@ app.config["SQLALCHEMY_ECHO"] = os.environ.get("SQLALCHEMY_ECHO") == "1"
 db.init_app(app)
 migrate = Migrate(app, db)
 
+
+@app.cli.command("seed")
+def seed():
+    """Add the starting locations and services if they are not there yet."""
+    starting_locations = ["Iligan", "CDO", "Laguindingan", "Initao",
+                          "Zamboanga", "Butuan", "Davao", "Naawan"]
+    for name in starting_locations:
+        exists = db.session.scalar(db.select(Location).filter_by(name=name))
+        if exists is None:
+            db.session.add(Location(name=name))
+
+    starting_services = [("Air Con", "Non-Stop", 45),
+                         ("Air Con", "Regular Trip", 45),
+                         ("Non-Aircon", "Regular Trip", 30),
+                         ("Non-Aircon", "5 Stops", 30)]
+    for bus_type, trips, capacity in starting_services:
+        exists = db.session.scalar(
+            db.select(Service).filter_by(bus_type=bus_type, trips=trips))
+        if exists is None:
+            db.session.add(Service(bus_type=bus_type, trips=trips, capacity=capacity))
+
+    db.session.commit()
+    print("Locations and services are ready.")
+
 # Passenger
 LOCATIONS = ["Iligan", "CDO", "Laguindingan", "Initao", "Zamboanga", "Butuan", "Davao", "Naawan"]
 BUS_KINDS = ["Air Con", "Non-Aircon"]
