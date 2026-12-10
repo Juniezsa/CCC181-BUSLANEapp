@@ -11,7 +11,7 @@ Requirements with *Stores data?* = Yes. Nouns are in **bold**.
 | FR-03 | A **staff member** can mark a **waiting** or **called** passenger as **Boarded**. | staff member, waiting, called, Boarded | *(no table, staff have no login yet)*, tickets.status, tickets.status, tickets.status = on-board |
 | FR-04 ★ | A staff member can **notify** all waiting passengers of a **bus** that boarding is starting soon, and the passenger sees the **announcement** on their **ticket**. | notify, bus, announcement, ticket | tickets.notified_at, services, *(fixed text in the page)*, tickets |
 | FR-05 | A staff member can **call** the next **waiting passenger**. | call, next waiting passenger | tickets.called_at and tickets.status, *(computed from passenger_type and created_at)* |
-| FR-06 ★ | A staff member can set the **bus status** (arriving, boarding, en route). | bus status | *(not designed this week: it needs a future departures table)* |
+| FR-06 ★ | A staff member can set the **bus status** (arriving, boarding, en route). | bus status | boarding_schedules.bus_status *(not designed this week: it needs a future departures table)* |
 | FR-07 ★ | A **senior citizen** or **person with a disability** can join the **priority lane** and is boarded first. | senior citizen, person with a disability, priority lane | tickets.passenger_type, tickets.passenger_type, *(computed, not stored)* |
 | FR-08 | A staff member can see how many passengers have **boarded** and how many **seats** are left on a **bus**. | boarded, seats, bus | tickets.status, services.capacity, services |
 | FR-09 | A passenger can **leave** the queue before being called. | leave | tickets.status = left |
@@ -35,7 +35,7 @@ Two rules I followed:
 | `locations` | id, name |
 | `services` | id, bus_type, trips, capacity, is_active |
 | `passengers` | id, name, phone |
-| `boarding_schedules` | id, service_id, origin_id, destination_id, boarding_time, departure_time, created_at |
+| `boarding_schedules` | id, service_id, origin_id, destination_id, boarding_time, departure_time, created_at, bus_status |
 | `tickets` | id, passenger_id, service_id, origin_id, destination_id, passenger_type, status, created_at, called_at, notified_at, updated_at |
 
 Where each Week 3 field went:
@@ -69,6 +69,7 @@ Where each Week 3 field went:
 | boarding_schedules | departure_time | timestamptz | CHECK (departure_time IS NULL OR departure_time > boarding_time) | The bus cannot leave before boarding starts. Empty if not set yet |
 | boarding_schedules | created_at | timestamptz | NOT NULL DEFAULT now() | When staff created the schedule |
 | boarding_schedules | (service_id, origin_id, destination_id) | triple | UNIQUE | One boarding time per bus and route, so a ticket finds exactly one |
+| boarding_schedules | bus_status | varchar(20) | NOT NULL DEFAULT 'arriving', CHECK (bus_status IN ('arriving','boarding','en route')) | The bus status staff set (FR-06) |
 | tickets | id | integer, generated | PRIMARY KEY | Never reused, so two passengers never share a number (NFR-02) |
 | tickets | passenger_id | integer | NOT NULL REFERENCES passengers(id) | No ticket for a missing passenger |
 | tickets | service_id | integer | NOT NULL REFERENCES services(id) | No ticket for a missing bus |
@@ -80,6 +81,7 @@ Where each Week 3 field went:
 | tickets | called_at | timestamptz | *(nullable)* | Empty until staff call the ticket |
 | tickets | notified_at | timestamptz | *(nullable)* | Empty until staff notify (FR-04) |
 | tickets | updated_at | timestamptz | NOT NULL DEFAULT now() | When the status last changed |
+| tickets | (passenger_id, service_id, origin_id, destination_id) | four columns | UNIQUE index WHERE status IN ('waiting','called') | A double tap cannot create a second open ticket for the same trip |
 
 ## 2d. ERD
 
