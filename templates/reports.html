@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Reports · BUSLANE{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div>
+    <h1 class="h2 fw-bold mb-0">Staff Reports</h1>
+    <p class="small text-body-secondary mb-0">Daily queue totals, today's activity per bus, and seat utilization (Philippine time).</p>
+  </div>
+  <a class="btn btn-outline-dark" href="{{ url_for('staff_dashboard') }}">Back to Staff Dashboard</a>
+</div>
+
+<h2 class="h4 fw-bold mb-2">Last 7 Days Summary</h2>
+{% if days %}
+<div class="table-responsive mb-4">
+  <table class="table table-bordered align-middle">
+    <caption class="visually-hidden">Daily ticket counts for the last 7 days</caption>
+    <thead>
+      <tr>
+        <th scope="col">Date</th>
+        <th scope="col">Joined</th>
+        <th scope="col">Boarded</th>
+        <th scope="col">No-Show</th>
+        <th scope="col">Left</th>
+        <th scope="col">Boarded %</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for d in days %}
+      <tr>
+        <th scope="row">{{ d.day }}</th>
+        <td>{{ d.joined }}</td>
+        <td>{{ d.boarded }}</td>
+        <td>{{ d.no_show }}</td>
+        <td>{{ d.left_queue }}</td>
+        <td>{{ d.boarded_pct }}%</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="alert alert-light border mb-4">No tickets recorded yet.</div>
+{% endif %}
+
+<h2 class="h4 fw-bold mb-2">Today by Bus Service</h2>
+{% if services %}
+<div class="table-responsive mb-4">
+  <table class="table table-bordered align-middle">
+    <caption class="visually-hidden">Tickets and average wait time per bus service today</caption>
+    <thead>
+      <tr>
+        <th scope="col">Bus Service</th>
+        <th scope="col">Capacity</th>
+        <th scope="col">Tickets Today</th>
+        <th scope="col">Avg Wait to Call</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in services %}
+      <tr>
+        <th scope="row">{{ s.service }}</th>
+        <td>{{ s.capacity }}</td>
+        <td>{{ s.tickets }}</td>
+        <td>
+          {% if s.avg_wait is not none %}
+            {{ (s.avg_wait.total_seconds() // 60)|int }} min
+          {% else %}—{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="alert alert-light border mb-4">No bus services found.</div>
+{% endif %}
+
+<h2 class="h4 fw-bold mb-2">Bus Seat Utilization & Drop-offs (Per Bus, Per Day)</h2>
+{% if utilization %}
+<div class="table-responsive mb-4">
+  <table class="table table-bordered align-middle">
+    <caption class="visually-hidden">Boarded, no-show, left, and seat fill percentage per bus service per day</caption>
+    <thead>
+      <tr>
+        <th scope="col">Date</th>
+        <th scope="col">Bus Service</th>
+        <th scope="col">Boarded / Capacity</th>
+        <th scope="col">No-Show</th>
+        <th scope="col">Left</th>
+        <th scope="col">Seat Fill %</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in utilization %}
+      <tr>
+        <th scope="row">{{ u.day }}</th>
+        <td>{{ u.service }}</td>
+        <td>{{ u.boarded }} / {{ u.capacity }}</td>
+        <td>{{ u.no_show }}</td>
+        <td>{{ u.left_queue }}</td>
+        <td>{{ u.seat_fill_pct }}%</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="alert alert-light border">No bus activity recorded yet.</div>
+{% endif %}
+{% endblock %}

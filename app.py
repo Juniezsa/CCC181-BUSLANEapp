@@ -13,7 +13,7 @@ from flask import Flask, abort, flash, redirect, render_template, request, sessi
 from flask_migrate import Migrate
 from sqlalchemy import and_, case, func, or_
 from sqlalchemy.exc import IntegrityError
-from queries import waiting_list, queue_position
+from queries import waiting_list, queue_position, services_today, daily_summary, bus_utilization
 
 from models import BoardingSchedule, Location, Passenger, Service, Ticket, db
 
@@ -261,7 +261,7 @@ def my_tickets():
                     "in_line": in_line,
                     "est": est_boarding(t),
                 })
-                
+
     return render_template(
         "my_tickets.html",
         phone=phone,
@@ -543,6 +543,15 @@ def delete_ticket(ticket_id):
     flash(f"Ticket #{ticket_id} was deleted.", "warning")
     args, _ = dashboard_args(request.form)
     return redirect(url_for("staff_dashboard", **args))
+
+@app.get("/staff/reports")
+def staff_reports():
+    return render_template(
+        "reports.html",
+        days=daily_summary(),
+        services=services_today(),
+        utilization=bus_utilization(),
+    )
 
 # Manage Services & Boarding Schedules
 @app.get("/staff/services")

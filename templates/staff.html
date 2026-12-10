@@ -150,6 +150,9 @@
           {% if t.notified_at and t.status == 'waiting' %}
             <span class="badge rounded-pill border border-dark text-dark">Notified</span>
           {% endif %}
+          {% if t.waiting_long %}
+            <span class="badge rounded-pill text-bg-warning">Waiting long</span>
+          {% endif %}
         </div>
       </div>
 
@@ -217,6 +220,7 @@
           {{ t.person }}
           {% if t.status == 'called' %}<span class="badge text-bg-info">Called</span>{% endif %}
           {% if t.notified_at and t.status == 'waiting' %}<span class="badge border border-dark text-dark">Notified</span>{% endif %}
+          {% if t.waiting_long %}<span class="badge text-bg-warning">Waiting long</span>{% endif %}
         </td>
         <td><span class="badge rounded-pill text-bg-secondary px-3">{{ t.passenger_type }}</span></td>
         <td>{% if t.is_priority %}<strong>PRIORITY</strong>{% else %}<small>Non-Priority</small>{% endif %}</td>
