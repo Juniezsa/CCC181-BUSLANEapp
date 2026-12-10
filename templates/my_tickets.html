@@ -43,8 +43,9 @@
           {% if t.is_priority %}· <strong>Priority</strong>{% endif %}</p>
 
         <p class="js-position fw-semibold mb-3">
-          {% if t.status == 'waiting' %}
-            {% if r.ahead == 0 %}You're next!{% else %}{{ (r.ahead + 1)|ordinal }} in line · {{ r.ahead }} {{ 'person' if r.ahead == 1 else 'people' }} ahead{% endif %}
+          {% if t.status == 'waiting' and r.position %}
+            {% if r.position == 1 %}You're next! (1 of {{ r.in_line }} in line)
+            {% else %}You are number {{ r.position }} of {{ r.in_line }} in line{% endif %}
           {% else %}{{ t.status|capitalize }}{% endif %}
         </p>
 
@@ -84,12 +85,11 @@
   }
 
   function positionText(data) {
-    if (data.status !== "waiting") {
+    if (data.status !== "waiting" || !data.position) {
       return data.status.charAt(0).toUpperCase() + data.status.slice(1);
     }
-    if (data.ahead === 0) return "You're next!";
-    return ordinal(data.ahead + 1) + " in line · " + data.ahead + " " +
-           (data.ahead === 1 ? "person" : "people") + " ahead";
+    if (data.position === 1) return "You're next! (1 of " + data.in_line + " in line)";
+    return "You are number " + data.position + " of " + data.in_line + " in line";
   }
 
   function setText(el, text) {
@@ -107,7 +107,7 @@
         setText(status, data.status);
         status.className = "js-status badge rounded-pill text-uppercase px-3 text-bg-" +
                            (BADGE[data.status] || "secondary");
-        setText(card.querySelector(".js-position"), positionText(data), setText(card.querySelector(".js-est"), data.est));
+        setText(card.querySelector(".js-position"), positionText(data), setText(card.querySelector(".js-position"), positionText(data));
       } catch (err) {
         console.warn("Could not refresh a ticket", err);
       }

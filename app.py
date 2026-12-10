@@ -13,7 +13,7 @@ from flask import Flask, abort, flash, redirect, render_template, request, sessi
 from flask_migrate import Migrate
 from sqlalchemy import and_, case, func, or_
 from sqlalchemy.exc import IntegrityError
-from queries import waiting_list
+from queries import waiting_list, queue_position
 
 from models import BoardingSchedule, Location, Passenger, Service, Ticket, db
 
@@ -92,32 +92,6 @@ def active_services():
 
 def all_locations():
     return db.session.scalars(db.select(Location.name).order_by(Location.id)).all()
-
-
-def people_ahead(t):
-    """Count tickets still waiting for the same service that are ahead of t."""
-    if t.status != "waiting":
-        return 0
-    earlier = or_(
-        Ticket.created_at < t.created_at,
-        and_(Ticket.created_at == t.created_at, Ticket.id < t.id),
-    )
-    if t.is_priority:
-        ahead_rule = and_(Ticket.passenger_type.in_(PRIORITY_TYPES), earlier)
-    else:
-        ahead_rule = or_(Ticket.passenger_type.in_(PRIORITY_TYPES), earlier)
-
-    stmt = (
-        db.select(func.count())
-        .select_from(Ticket)
-        .where(
-            Ticket.service_id == t.service_id,
-            Ticket.status == "waiting",
-            ahead_rule,
-        )
-    )
-    return db.session.scalar(stmt)
-
 
 def schedule_for(t):
     """Find the boarding schedule matching a ticket's service and route, if any."""
@@ -219,14 +193,13 @@ def ordinal(n):
 @app.get("/queue/<int:ticket_id>")
 def ticket(ticket_id):
     t = db.get_or_404(Ticket, ticket_id)
-    ahead = people_ahead(t)
-    position = ahead + 1 if t.status == "waiting" else 0
+    position, in_line = queue_position(t.id)
     return render_template(
         "ticket.html",
         ticket=t,
         service=t.service,
-        ahead=ahead,
         position=position,
+        in_line=in_line,
         est=est_boarding(t),
         schedule=schedule_for(t),
     )
@@ -234,9 +207,11 @@ def ticket(ticket_id):
 @app.get("/queue/<int:ticket_id>/status.json")
 def ticket_status(ticket_id):
     t = db.get_or_404(Ticket, ticket_id)
+    position, in_line = queue_position(t.id)
     return {
         "status": t.status,
-        "ahead": people_ahead(t),
+        "position": position,
+        "in_line": in_line,
         "updated": local_time(t.updated_at),
         "notified": local_time(t.notified_at),
         "est": est_boarding(t),
@@ -278,12 +253,15 @@ def my_tickets():
                 .order_by(open_first, Ticket.id)
             ).all()
             for t in tickets:
+                position, in_line = queue_position(t.id)
                 rows.append({
                     "ticket": t,
                     "service": t.service,
-                    "ahead": people_ahead(t) if t.status == "waiting" else None,
+                    "position": position,
+                    "in_line": in_line,
                     "est": est_boarding(t),
                 })
+                
     return render_template(
         "my_tickets.html",
         phone=phone,
