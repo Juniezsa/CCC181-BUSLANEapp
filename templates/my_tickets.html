@@ -14,7 +14,7 @@
   <label for="phone" class="form-label">Phone number</label>
   <div class="input-group">
     <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national"
-           placeholder="09XXXXXXXXX" required value="{{ phone }}"
+           placeholder="09XXXXXXXXX" required value="{{ phone }}" maxlength="11" pattern="09[0-9]{9}"
            {% if error %}aria-describedby="phone-error" aria-invalid="true"{% endif %}
            class="form-control {{ 'is-invalid' if error }}">
     <button class="btn btn-dark" type="submit">Show my tickets</button>
