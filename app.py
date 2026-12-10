@@ -13,7 +13,7 @@ from flask import Flask, abort, flash, redirect, render_template, request, sessi
 from flask_migrate import Migrate
 from sqlalchemy import and_, case, func, or_
 from sqlalchemy.exc import IntegrityError
-from queries import waiting_list, queue_position, services_today, daily_summary, bus_utilization
+from queries import (bus_utilization, call_next as call_next_ticket, waiting_list, queue_position, services_today, daily_summary)
 
 from models import BoardingSchedule, Location, Passenger, Service, Ticket, db
 
@@ -468,23 +468,16 @@ def staff_dashboard():
 
 @app.post("/staff/call-next")
 def staff_call_next():
-    args, _ = dashboard_args(request.form)
-    prio_order = case((Ticket.passenger_type.in_(PRIORITY_TYPES), 0), else_=1)
-    stmt = (
-        trip_tickets_stmt(args)
-        .where(Ticket.status == "waiting")
-        .order_by(prio_order, Ticket.created_at, Ticket.id)
-        .limit(1)
-    )
-    t = db.session.scalar(stmt)
-    if t:
-        t.status = "called"
-        t.called_at = func.now()
-        t.updated_at = func.now()
-        db.session.commit()
-        flash(f"Ticket #{t.id} called.", "info")
+    args, service = dashboard_args(request.form)
+    t = call_next_ticket(
+        service.id,
+        origin=args.get("origin"),
+        destination=args.get("destination"),
+    ) if service else None
+    if t is None:
+        flash("No one is waiting for that bus.", "warning")
     else:
-        flash("No one is waiting.", "warning")
+        flash(f"Ticket #{t.id} called.", "info")
     return redirect(url_for("staff_dashboard", **args))
 
 @app.post("/staff/notify-all")

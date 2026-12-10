@@ -107,7 +107,7 @@
         setText(status, data.status);
         status.className = "js-status badge rounded-pill text-uppercase px-3 text-bg-" +
                            (BADGE[data.status] || "secondary");
-        setText(card.querySelector(".js-position"), positionText(data), setText(card.querySelector(".js-position"), positionText(data));
+        setText(card.querySelector(".js-position"), positionText(data), setText(card.querySelector(".js-position"), positionText(data)));
       } catch (err) {
         console.warn("Could not refresh a ticket", err);
       }

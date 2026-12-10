@@ -1,7 +1,7 @@
 """SQL queries for BUSLANE, written with text() and named parameters."""
-from sqlalchemy import text
+from sqlalchemy import text, case
 
-from models import Ticket, db
+from models import Ticket, db, PRIORITY_TYPES, Location
 
 WAITING_LIST = text("""
     SELECT t.id,
@@ -146,3 +146,31 @@ BUS_UTILIZATION = text("""
 
 def bus_utilization():
     return db.session.execute(BUS_UTILIZATION).mappings().all()
+
+def call_next(service_id, origin=None, destination=None):
+    """Call the next waiting ticket for a service safely using FOR UPDATE SKIP LOCKED."""
+    prio_order = case((Ticket.passenger_type.in_(PRIORITY_TYPES), 0), else_=1)
+    stmt = (
+        db.select(Ticket)
+        .where(Ticket.service_id == service_id, Ticket.status == "waiting")
+    )
+    if origin:
+        loc = db.session.scalar(db.select(Location).filter_by(name=origin))
+        stmt = stmt.where(Ticket.origin_id == (loc.id if loc else -1))
+    if destination:
+        loc = db.session.scalar(db.select(Location).filter_by(name=destination))
+        stmt = stmt.where(Ticket.destination_id == (loc.id if loc else -1))
+
+    stmt = (
+        stmt.order_by(prio_order, Ticket.created_at, Ticket.id)
+        .limit(1)
+        .with_for_update(skip_locked=True)
+    )
+    t = db.session.scalars(stmt).first()
+    if t is None:
+        return None
+    t.status = "called"
+    t.called_at = db.func.now()
+    t.updated_at = db.func.now()
+    db.session.commit()
+    return t
