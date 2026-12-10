@@ -1,0 +1,115 @@
+# BUSLANE schema
+
+## 2a. Nouns in the requirements
+
+Requirements with *Stores data?* = Yes. Nouns are in **bold**.
+
+| Req ID | Requirement | Nouns | Table or column? |
+| --- | --- | --- | --- |
+| FR-01 | A **passenger** can join the **queue** for a **bus** by entering their **name**, **phone**, **trip**, **bus** and **stops**, and get a **ticket number**. | passenger, queue, bus, name, phone, trip, stops, ticket number | passengers, *(not a table)*, services, passengers.name, passengers.phone, tickets.origin_id and tickets.destination_id, services.bus_type, services.trips, tickets.id |
+| FR-02 | A passenger can see their **ticket number**, **status**, and how many people are **ahead** of them. | ticket number, status, ahead | tickets.id, tickets.status, *(computed)* |
+| FR-03 | A **staff member** can mark a **waiting** or **called** passenger as **Boarded**. | staff member, waiting, called, Boarded | *(no table, staff have no login yet)*, tickets.status, tickets.status, tickets.status = on-board |
+| FR-04 ★ | A staff member can **notify** all waiting passengers of a **bus** that boarding is starting soon, and the passenger sees the **announcement** on their **ticket**. | notify, bus, announcement, ticket | tickets.notified_at, services, *(fixed text in the page)*, tickets |
+| FR-05 | A staff member can **call** the next **waiting passenger**. | call, next waiting passenger | tickets.called_at and tickets.status, *(computed from passenger_type and created_at)* |
+| FR-06 ★ | A staff member can set the **bus status** (arriving, boarding, en route). | bus status | boarding_schedules.bus_status *(not designed this week: it needs a future departures table)* |
+| FR-07 ★ | A **senior citizen** or **person with a disability** can join the **priority lane** and is boarded first. | senior citizen, person with a disability, priority lane | tickets.passenger_type, tickets.passenger_type, *(computed, not stored)* |
+| FR-08 | A staff member can see how many passengers have **boarded** and how many **seats** are left on a **bus**. | boarded, seats, bus | tickets.status, services.capacity, services |
+| FR-09 | A passenger can **leave** the queue before being called. | leave | tickets.status = left |
+| FR-10 | A passenger can only choose **Bus** and **Stops** combinations that exist. | bus, stops | services.bus_type, services.trips, UNIQUE (bus_type, trips) |
+| FR-11 ★ | A staff member can set the **boarding time** for a **bus** and **route**, and the passenger sees it on their **ticket**. | boarding time, bus, route, ticket | boarding_schedules.boarding_time, services, boarding_schedules.origin_id and destination_id, tickets *(looked up by service, origin and destination)* |
+| FR-12 | A staff member can **add**, **rename** and **switch off** a **bus service**. | add, rename, switch off, bus service | rows in services, services.bus_type and services.trips, services.is_active |
+| FR-14 | A staff member can mark a passenger as **No-Show**. | No-Show | tickets.status = no-show |
+| FR-15 | A passenger can see the **queue list** of all **tickets** for a **bus** and their **place** in line. | queue list, tickets, bus, place | *(not a table: tickets with status waiting)*, tickets, services, *(computed)* |
+| FR-16 | A passenger can see all the **tickets** they have **created**. | tickets, created | tickets.passenger_id, tickets.created_at |
+
+FR-13 and FR-17 are filters with *Stores data?* = No, so they are not in this table.
+
+Two rules I followed:
+- **The queue is not a table.** It is all tickets with status `waiting` for one service, ordered by priority and `created_at`.
+- **Facts, not results.** Place in line, priority, seats left and the Boarded or Waiting counts are computed, never stored.
+
+## 2b. Tables
+
+| Table | Columns |
+| --- | --- |
+| `locations` | id, name |
+| `services` | id, bus_type, trips, capacity, is_active |
+| `passengers` | id, name, phone |
+| `boarding_schedules` | id, service_id, origin_id, destination_id, boarding_time, departure_time, created_at, bus_status |
+| `tickets` | id, passenger_id, service_id, origin_id, destination_id, passenger_type, status, created_at, called_at, notified_at, updated_at |
+
+Where each Week 3 field went:
+- `LOCATIONS` list → `locations`
+- `BUS_TYPE` list → `services` (the capacity is the seat count)
+- `name`, `phone` → `passengers`, because they are facts about the person
+- `origin`, `destination`, `passenger_type`, `status`, `updated`, `notified` → `tickets`, because they are facts about this one visit
+- `boarding_time`, `departure_time` → `boarding_schedules`, because they are facts about a bus and route, not about one passenger. A ticket finds its time by matching service, origin and destination.
+- `priority` → **not stored**, because it is decided by `passenger_type` (Senior Citizen or PWD)
+
+## 2c. Types and constraints
+
+| Table | Column | PostgreSQL type | Constraint | Why |
+| --- | --- | --- | --- | --- |
+| locations | id | integer, generated | PRIMARY KEY | Generated by the database, never reused |
+| locations | name | varchar(60) | NOT NULL UNIQUE | One row per place |
+| services | id | integer, generated | PRIMARY KEY | Generated by the database |
+| services | bus_type | varchar(20) | NOT NULL, CHECK (bus_type IN ('Air Con','Non-Aircon')) | Only the two bus kinds that exist |
+| services | trips | varchar(20) | NOT NULL, CHECK (trips IN ('Non-Stop','Regular Trip','5 Stops')) | Only the stop types that exist |
+| services | capacity | integer | NOT NULL, CHECK (capacity > 0) | Rejects impossible seat counts |
+| services | is_active | boolean | NOT NULL DEFAULT true | Switch a service off without deleting its tickets (FR-12) |
+| services | (bus_type, trips) | pair | UNIQUE | No duplicate combinations (FR-10) |
+| passengers | id | integer, generated | PRIMARY KEY | Generated by the database |
+| passengers | name | varchar(120) | NOT NULL | A ticket needs a name |
+| passengers | phone | varchar(11) | NOT NULL UNIQUE, CHECK (phone ~ '^09[0-9]{9}$') | One passenger per phone, so My tickets can find all of a person's tickets (FR-16). Same 09XXXXXXXXX rule as the join form |
+| boarding_schedules | id | integer, generated | PRIMARY KEY | Generated by the database |
+| boarding_schedules | service_id | integer | NOT NULL REFERENCES services(id) | No schedule for a missing bus |
+| boarding_schedules | origin_id | integer | NOT NULL REFERENCES locations(id) | No schedule from a missing place |
+| boarding_schedules | destination_id | integer | NOT NULL REFERENCES locations(id), CHECK (destination_id <> origin_id) | A route must go somewhere else |
+| boarding_schedules | boarding_time | timestamptz | NOT NULL | The time staff set for boarding (FR-11), time zone safe |
+| boarding_schedules | departure_time | timestamptz | CHECK (departure_time IS NULL OR departure_time > boarding_time) | The bus cannot leave before boarding starts. Empty if not set yet |
+| boarding_schedules | created_at | timestamptz | NOT NULL DEFAULT now() | When staff created the schedule |
+| boarding_schedules | (service_id, origin_id, destination_id) | triple | UNIQUE | One boarding time per bus and route, so a ticket finds exactly one |
+| boarding_schedules | bus_status | varchar(20) | NOT NULL DEFAULT 'arriving', CHECK (bus_status IN ('arriving','boarding','en route')) | The bus status staff set (FR-06) |
+| tickets | id | integer, generated | PRIMARY KEY | Never reused, so two passengers never share a number (NFR-02) |
+| tickets | passenger_id | integer | NOT NULL REFERENCES passengers(id) | No ticket for a missing passenger |
+| tickets | service_id | integer | NOT NULL REFERENCES services(id) | No ticket for a missing bus |
+| tickets | origin_id | integer | NOT NULL REFERENCES locations(id) | No ticket from a missing place |
+| tickets | destination_id | integer | NOT NULL REFERENCES locations(id), CHECK (destination_id <> origin_id) | Same rule as the join form |
+| tickets | passenger_type | varchar(20) | NOT NULL, CHECK (passenger_type IN ('Regular','Student','Senior Citizen','PWD')) | Only known passenger types |
+| tickets | status | varchar(20) | NOT NULL DEFAULT 'waiting', CHECK (status IN ('waiting','called','on-board','in route','arrived','left','no-show')) | The seven statuses my app uses |
+| tickets | created_at | timestamptz | NOT NULL DEFAULT now() | Time zone safe, set by the database, orders the queue |
+| tickets | called_at | timestamptz | *(nullable)* | Empty until staff call the ticket |
+| tickets | notified_at | timestamptz | *(nullable)* | Empty until staff notify (FR-04) |
+| tickets | updated_at | timestamptz | NOT NULL DEFAULT now() | When the status last changed |
+| tickets | (passenger_id, service_id, origin_id, destination_id) | four columns | UNIQUE index WHERE status IN ('waiting','called') | A double tap cannot create a second open ticket for the same trip |
+
+## 2d. ERD
+
+![ERD](ERD.png) <br>
+**Legend**:
+- PK = primary key (key icon)
+- FK = foreign key (link icon)
+- NN = NOT NULL (required)
+- 1 ───── * = 1 : N (one to many). The * end is the "many" side and holds the foreign key.
+- locations links twice, through origin_id and destination_id.
+
+Relationships, read aloud:
+- One passenger has many tickets (**1 : N**).
+- One service has many tickets (**1 : N**).
+- One location is the origin of many tickets (**1 : N**).
+- One location is the destination of many tickets (**1 : N**).
+- One service has many boarding schedules (**1 : N**).
+- One location is the origin of many boarding schedules and the destination of many boarding schedules (**1 : N** each).
+- Each ticket belongs to exactly one passenger, one service, one origin and one destination.
+- Each boarding schedule belongs to exactly one service, one origin and one destination.
+
+**Delete rules**
+- Every foreign key on `tickets` uses `RESTRICT`. Old tickets are needed for reports (boarded and no-show history), so deleting a passenger, bus or place is blocked while tickets still use it.
+- Every foreign key on `boarding_schedules` uses `RESTRICT`, because a schedule may still apply to open tickets.
+- A bus is switched off with `is_active = false` instead of being deleted.
+
+## 2e. Normalization
+
+1. **One value per cell (1NF):** yes, every cell holds one value. Origin and destination are separate columns, not a text like "CDO to Iligan".
+2. **Whole key (2NF):** there are no join tables, so this does not apply. In `boarding_schedules`, boarding and departure times depend on the whole bus-and-route combination.
+3. **No hidden copies (3NF):** no. A ticket does not copy the bus type, stops or boarding time. These live only in `services` and `boarding_schedules`, so renaming a bus or changing a time changes one row. Priority is not stored, because it is computed from `passenger_type`. A passenger's name and phone live in `passengers` only.

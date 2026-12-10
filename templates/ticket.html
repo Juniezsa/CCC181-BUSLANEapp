@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Ticket #{{ ticket.number }} · BUSLANE{% endblock %}
+{% block title %}Ticket #{{ ticket.id }} · BUSLANE{% endblock %}
 
 {% block content %}
 {% set badge = {'waiting': 'warning', 'called': 'info', 'on-board': 'primary',
@@ -13,7 +13,7 @@
   <div class="card-body px-4">
 
     <h2 class="ticket-title h3 fw-bold text-center text-body pb-1 mb-3">Ticket</h2>
-    <p class="ticket-number text-center fw-bold mb-3"># {{ ticket.number }}</p>
+    <p class="ticket-number text-center fw-bold mb-3"># {{ ticket.id }}</p>
 
     <div id="live-status" aria-live="polite">
       <div class="text-center mb-3">
@@ -23,14 +23,14 @@
           {{ ticket.status }}
         </span>
         <span id="notified-badge" class="badge rounded-pill border border-dark text-dark px-3"
-              {% if not (ticket.notified and ticket.status == 'waiting') %}hidden{% endif %}>Notified</span>
-        {% if ticket.priority %}
+              {% if not (ticket.notified_at and ticket.status == 'waiting') %}hidden{% endif %}>Notified</span>
+        {% if ticket.is_priority %}
           <span class="badge rounded-pill border border-dark text-dark px-3">Priority</span>
         {% endif %}
       </div>
 
       <hr class="ticket-rule">
-      <p id="updated-text" class="text-center small mb-2">Updated {{ ticket.updated or '—' }}</p>
+      <p id="updated-text" class="text-center small mb-2">Joined {{ ticket.created_at|local }} · Updated {{ ticket.updated_at|local }}</p>
 
       <div class="ticket-notice rounded-3 p-3 small">
         <p id="position-text" class="mb-1">
@@ -44,9 +44,9 @@
           {% endif %}
         </p>
         <p id="announcement" class="mb-1"
-          {% if not (ticket.notified and ticket.status == 'waiting') %}hidden{% endif %}>
+          {% if not (ticket.notified_at and ticket.status == 'waiting') %}hidden{% endif %}>
           <strong>Announcement:</strong> Boarding is starting soon. Please be ready.
-          (<span id="notified-time">{{ ticket.notified }}</span>)
+          (<span id="notified-time">{{ ticket.notified_at|local }}</span>)
         </p>
         <div id="status-note" class="mb-0">
           {% if ticket.status == 'waiting' %}Please wait for its boarding call.
@@ -62,8 +62,8 @@
     <div class="mb-2">
       <div class="small">Trip</div>
       <div class="d-flex gap-2">
-        <span class="t-pill flex-fill">{{ ticket.origin }}</span>
-        <span class="t-pill flex-fill">{{ ticket.destination }}</span>
+        <span class="t-pill flex-fill">{{ ticket.origin.name }}</span>
+        <span class="t-pill flex-fill">{{ ticket.destination.name }}</span>
       </div>
     </div>
 
@@ -74,7 +74,7 @@
       </div>
       <div class="flex-fill">
         <div class="small">Departure Time</div>
-        <span class="t-pill">{{ ticket.departure_time or '—' }}</span>
+        <span class="t-pill">{{ schedule.departure_time|local if schedule and schedule.departure_time else '—' }}</span>
       </div>
     </div>
 
@@ -87,7 +87,7 @@
       <div class="small">Passenger</div>
       <div class="d-flex gap-2">
         <span class="t-pill flex-fill">{{ ticket.passenger_type }}</span>
-        <span class="t-pill">{{ 'Priority' if ticket.priority else 'Non-Priority' }}</span>
+        <span class="t-pill">{{ 'Priority' if ticket.is_priority else 'Non-Priority' }}</span>
       </div>
     </div>
 
@@ -95,7 +95,7 @@
 
     <div>
       <div class="small">Name</div>
-      <span class="t-pill">{{ ticket.name }}</span>
+      <span class="t-pill">{{ ticket.passenger.name }}</span>
     </div>
 
   </div>
@@ -120,11 +120,11 @@
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <div class="modal-body">
-            Ticket #{{ ticket.number }} will be cancelled and you will lose your place in line.
+            Ticket #{{ ticket.id }} will be cancelled and you will lose your place in line.
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal">Stay in queue</button>
-            <form method="post" action="{{ url_for('leave_queue', ticket_id=ticket.number) }}">
+            <form method="post" action="{{ url_for('leave_queue', ticket_id=ticket.id) }}">
               <button type="submit" class="btn btn-danger">Yes, leave</button>
             </form>
           </div>
@@ -137,7 +137,7 @@
 
 {% block scripts %}
 <script>
-  const statusUrl = "{{ url_for('ticket_status', ticket_id=ticket.number) }}";
+  const statusUrl = "{{ url_for('ticket_status', ticket_id=ticket.id) }}";
   const BADGE = {
     "waiting": "warning", "called": "info", "on-board": "primary",
     "in route": "info", "arrived": "success", "left": "secondary", "no-show": "danger"
@@ -197,7 +197,7 @@
 
       document.getElementById("status-note").textContent = NOTES[data.status] || "";
       if (data.updated) {
-        document.getElementById("updated-text").textContent = "Updated " + data.updated;
+        document.getElementById("updated-text").textContent = "Joined {{ ticket.created_at|local }} · Updated " + data.updated;
         document.getElementById("est-boarding").textContent = data.est;
       }
     } catch (err) {

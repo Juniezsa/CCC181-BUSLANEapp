@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% block title %}Manage services · BUSLANE{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h2 fw-bold mb-0">Manage Bus Services</h1>
+  <a class="btn btn-outline-dark" href="{{ url_for('staff_dashboard') }}">Back to Staff Dashboard</a>
+</div>
+
+<div class="card border-dark border-2 mb-4">
+  <div class="card-body">
+    <h2 class="h5 fw-bold mb-3">Add a bus service</h2>
+    <form method="post" action="{{ url_for('service_create') }}" class="row g-2 align-items-end">
+      <div class="col-12 col-md-4">
+        <label for="new-bus-type" class="form-label small mb-0">Bus Type</label>
+        <select id="new-bus-type" name="bus_type" class="form-select" required>
+          {% for b in bus_kinds %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-4">
+        <label for="new-trips" class="form-label small mb-0">Stops</label>
+        <select id="new-trips" name="trips" class="form-select" required>
+          {% for t in stop_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="new-capacity" class="form-label small mb-0">Seats</label>
+        <input id="new-capacity" name="capacity" type="number" min="1" value="45" class="form-control" required>
+      </div>
+      <div class="col-6 col-md-2 d-grid">
+        <button type="submit" class="btn btn-dark">Add service</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="table-responsive mb-5">
+  <table class="table table-bordered align-middle">
+    <caption class="visually-hidden">All bus services</caption>
+    <thead>
+      <tr>
+        <th scope="col">Bus Type</th>
+        <th scope="col">Stops</th>
+        <th scope="col">Seats</th>
+        <th scope="col">Active</th>
+        <th scope="col">Tickets</th>
+        <th scope="col">Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in services %}
+      <tr>
+        <td colspan="4">
+          <form method="post" action="{{ url_for('service_edit', service_id=s.id) }}" class="row g-2 align-items-center">
+            <div class="col-12 col-md-4">
+              <select name="bus_type" class="form-select form-select-sm" aria-label="Bus type for service {{ s.id }}">
+                {% for b in bus_kinds %}
+                  <option value="{{ b }}" {% if s.bus_type == b %}selected{% endif %}>{{ b }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12 col-md-4">
+              <select name="trips" class="form-select form-select-sm" aria-label="Stops for service {{ s.id }}">
+                {% for t in stop_types %}
+                  <option value="{{ t }}" {% if s.trips == t %}selected{% endif %}>{{ t }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-6 col-md-2">
+              <input name="capacity" type="number" min="1" value="{{ s.capacity }}"
+                     class="form-control form-control-sm" aria-label="Seats for service {{ s.id }}" required>
+            </div>
+            <div class="col-6 col-md-2">
+              <div class="form-check">
+                <input id="active-{{ s.id }}" name="is_active" type="checkbox" class="form-check-input"
+                       {% if s.is_active %}checked{% endif %}>
+                <label for="active-{{ s.id }}" class="form-check-label small">Active</label>
+              </div>
+            </div>
+            <div class="col-12">
+              <button type="submit" class="btn btn-sm btn-dark">Save changes</button>
+            </div>
+          </form>
+        </td>
+        <td class="text-center fw-bold">{{ s.tickets|length }}</td>
+        <td class="text-nowrap">
+          <form method="post" action="{{ url_for('service_delete', service_id=s.id) }}"
+                data-confirm="Delete {{ s.bus_type }} | {{ s.trips }}? This cannot be undone.">
+            <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2 class="h4 fw-bold mb-3">Boarding Schedules</h2>
+<div class="card border-dark border-2 mb-3">
+  <div class="card-body">
+    <form method="post" action="{{ url_for('schedule_save') }}" class="row g-2 align-items-end">
+      <div class="col-12 col-md-4">
+        <label for="sched-service" class="form-label small mb-0">Bus Service</label>
+        <select id="sched-service" name="service_id" class="form-select" required>
+          {% for s in services %}
+            <option value="{{ s.id }}">{{ s.bus_type }} | {{ s.trips }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="sched-origin" class="form-label small mb-0">From</label>
+        <select id="sched-origin" name="origin_id" class="form-select" required>
+          {% for l in locations %}<option value="{{ l.id }}">{{ l.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="sched-dest" class="form-label small mb-0">To</label>
+        <select id="sched-dest" name="destination_id" class="form-select" required>
+          {% for l in locations %}<option value="{{ l.id }}">{{ l.name }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="sched-boarding" class="form-label small mb-0">Boarding Time</label>
+        <input id="sched-boarding" name="boarding_time" type="datetime-local" class="form-control" required>
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="sched-departure" class="form-label small mb-0">Departure Time</label>
+        <input id="sched-departure" name="departure_time" type="datetime-local" class="form-control">
+      </div>
+      <div class="col-12">
+        <button type="submit" class="btn btn-dark">Save schedule</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% if schedules %}
+<div class="table-responsive">
+  <table class="table table-bordered align-middle">
+    <thead>
+      <tr>
+        <th scope="col">Bus</th>
+        <th scope="col">Route</th>
+        <th scope="col">Boarding</th>
+        <th scope="col">Departure</th>
+        <th scope="col">Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for sc in schedules %}
+      <tr>
+        <td>{{ sc.service.bus_type }} | {{ sc.service.trips }}</td>
+        <td>{{ sc.origin.name }} to {{ sc.destination.name }}</td>
+        <td>{{ sc.boarding_time|local }}</td>
+        <td>{{ sc.departure_time|local if sc.departure_time else '—' }}</td>
+        <td>{{ sc.bus_status }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="alert alert-light border text-center">No boarding schedules set yet.</div>
+{% endif %}
+{% endblock %}

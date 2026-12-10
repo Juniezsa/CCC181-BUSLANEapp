@@ -16,7 +16,7 @@
 
           <div class="mb-3">
             <label for="name" class="form-label">Name <span class="text-danger">*</span></label>
-            <input id="name" name="name" type="text" autocomplete="name" required
+            <input id="name" name="name" type="text" autocomplete="name" maxlength="120" required
                   {% if e.name %}aria-describedby="name-error" aria-invalid="true"{% endif %}
                   class="form-control {{ 'is-invalid' if e.name }}"
                   value="{{ form.get('name', '') }}">
@@ -26,7 +26,7 @@
           <div>
             <label for="phone" class="form-label">Phone Number <span class="text-danger">*</span></label>
             <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national"
-                  placeholder="09XXXXXXXXX" required
+                  placeholder="09XXXXXXXXX" maxlength="11" pattern="09[0-9]{9}" required
                   {% if e.phone %}aria-describedby="phone-error" aria-invalid="true"{% endif %}
                   class="form-control {{ 'is-invalid' if e.phone }}"
                   value="{{ form.get('phone', '') }}">
