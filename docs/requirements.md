@@ -20,12 +20,12 @@
 | FR-08 | A staff member can see how many passengers have boarded and how many seats are left on a bus. | Must | **Yes** | Built (Week 3) |
 | FR-09 | A passenger can leave the queue before being called. | Must | **Yes** | Built (Week 3) |
 | FR-10 | A passenger can only choose Bus and Stops combinations that exist. | Must | **Yes** | Built (Week 3) |
-| FR-11 ★ | A staff member can set the boarding time and departure time for a bus and route, and the passenger sees it on their ticket. | Should | **Yes** | This week |
-| FR-12 | A staff member can add, rename and switch off a bus service. | Should | **Yes** | This week |
+| FR-11 ★ | A staff member can set the boarding time and departure time for a bus and route, and the passenger sees it on their ticket. | Should | **Yes** | Built (Week 4) |
+| FR-12 | A staff member can add, rename and switch off a bus service. | Should | **Yes** | Built (Week 4) |
 | FR-13 | A staff member can filter the queue by origin and destination. | Should | No | Built (Week 3) |
 | FR-14 | A staff member can mark a passenger as No-Show. | Must | **Yes** | Built (Week 3) |
 | FR-15 | A passenger can see the queue list of all tickets for a bus and their place in line. | Must | **Yes** | Built (Week 3) |
-| FR-16 | A passenger can see all the tickets they have created. | Must | **Yes** | This week |
+| FR-16 | A passenger can see all the tickets they have created. | Must | **Yes** | Built (Week 4) |
 | FR-17 | A staff member can filter the dashboard by From, To, bus type, stops and Boarded or Waiting. | Should | No | Built (Week 3) |
 
 ## Non-functional requirements
