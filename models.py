@@ -99,6 +99,7 @@ class Ticket(db.Model):
     __tablename__ = "tickets"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    queue_number: Mapped[int] = mapped_column(server_default="1")
     passenger_id: Mapped[int] = mapped_column(ForeignKey("passengers.id", ondelete="RESTRICT"), index=True)
     service_id: Mapped[int] = mapped_column(ForeignKey("services.id", ondelete="RESTRICT"))
     origin_id: Mapped[int] = mapped_column(ForeignKey("locations.id", ondelete="RESTRICT"))
@@ -126,6 +127,11 @@ class Ticket(db.Model):
 
     __table_args__ = (
         CheckConstraint("destination_id <> origin_id", name="ck_tickets_route"),
+        CheckConstraint("queue_number > 0", name="ck_tickets_queue_number"),
+        UniqueConstraint(
+            "service_id", "origin_id", "destination_id", "queue_number",
+            name="uq_tickets_queue_number",
+        ),
         CheckConstraint(
             "passenger_type IN ('Regular', 'Student', 'Senior Citizen', 'PWD')",
             name="ck_tickets_passenger_type",

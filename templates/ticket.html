@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Ticket #{{ ticket.id }} · BUSLANE{% endblock %}
+{% block title %}Ticket #{{ ticket.queue_number }} · BUSLANE{% endblock %}
 
 {% block content %}
 {% set badge = {'waiting': 'warning', 'called': 'info', 'on-board': 'primary',
@@ -13,7 +13,7 @@
   <div class="card-body px-4">
 
     <h2 class="ticket-title h3 fw-bold text-center text-body pb-1 mb-3">Ticket</h2>
-    <p class="ticket-number text-center fw-bold mb-3"># {{ ticket.id }}</p>
+    <p class="ticket-number text-center fw-bold mb-3"># {{ ticket.queue_number }}</p>
 
     <div id="live-status" aria-live="polite">
       <div class="text-center mb-3">
@@ -120,7 +120,7 @@
             <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
           </div>
           <div class="modal-body">
-            Ticket #{{ ticket.id }} will be cancelled and you will lose your place in line.
+            Ticket #{{ ticket.queue_number }} will be cancelled and you will lose your place in line.
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-outline-dark" data-bs-dismiss="modal">Stay in queue</button>

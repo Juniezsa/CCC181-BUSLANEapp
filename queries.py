@@ -1,10 +1,11 @@
 """SQL queries for BUSLANE, written with text() and named parameters."""
-from sqlalchemy import text, case
+from sqlalchemy import text, case, func
 
-from models import Ticket, db, PRIORITY_TYPES, Location
+from models import Ticket, db, PRIORITY_TYPES, Location, Service
 
 WAITING_LIST = text("""
     SELECT t.id,
+           t.queue_number,
            p.name  AS person,
            s.bus_type || ' | ' || s.trips AS service,
            o.name  AS origin,
@@ -38,7 +39,7 @@ WAITING_LIST = text("""
       AND (
               CAST(:q_like AS text) IS NULL
            OR p.name ILIKE :q_like
-           OR (CAST(:q_id AS integer) IS NOT NULL AND t.id = :q_id)
+           OR (CAST(:q_id AS integer) IS NOT NULL AND (t.queue_number = :q_id OR t.id = :q_id))
           )
     ORDER BY
         CASE WHEN :view = 'boarded' THEN 0 WHEN t.status = 'called' THEN 0 ELSE 1 END,
@@ -64,12 +65,12 @@ POSITION = text("""
     WITH line AS (
         SELECT id,
                ROW_NUMBER() OVER (
-                   PARTITION BY service_id
+                   PARTITION BY service_id, origin_id, destination_id
                    ORDER BY CASE WHEN passenger_type IN ('Senior Citizen', 'PWD') THEN 0 ELSE 1 END,
                             created_at,
                             id
                ) AS position,
-               COUNT(*) OVER (PARTITION BY service_id) AS in_line
+               COUNT(*) OVER (PARTITION BY service_id, origin_id, destination_id) AS in_line
         FROM tickets
         WHERE status = 'waiting'
     )
@@ -174,3 +175,16 @@ def call_next(service_id, origin=None, destination=None):
     t.updated_at = db.func.now()
     db.session.commit()
     return t
+
+def next_queue_number(service_id, origin_id, destination_id):
+    """Return the next queue number for a specific bus service + origin + destination."""
+    # Lock the service row briefly so two simultaneous joins don't pick the same number.
+    db.session.execute(db.select(Service).where(Service.id == service_id).with_for_update())
+    current_max = db.session.scalar(
+        db.select(func.coalesce(func.max(Ticket.queue_number), 0)).where(
+            Ticket.service_id == service_id,
+            Ticket.origin_id == origin_id,
+            Ticket.destination_id == destination_id,
+        )
+    )
+    return current_max + 1
