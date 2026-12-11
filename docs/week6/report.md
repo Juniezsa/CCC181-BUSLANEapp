@@ -7,7 +7,7 @@
 - **Student ID:** 2024-0291
 - **Section:** CS2A
 - **Date:** December 11, 2026
-- **Pull request:** [Add PR link after opening PR]
+- **Pull request:** [\[PR link\]](https://github.com/Juniezsa/CCC181-BUSLANEapp/pull/7)
 
 ## 2. Plan
 Before writing SQL or API routes, I documented 6 database questions (covering joins, window functions, aggregates/CTE, `LEFT JOIN`, scalar subquery, and Christian Gomes's custom seat-utilization report) and 10 `/api/v1` endpoints, including BUSLANE's setting-specific `boarding-schedules` resource.

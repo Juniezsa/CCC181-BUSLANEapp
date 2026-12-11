@@ -7,7 +7,7 @@
 - **Student ID:** 2024-0291
 - **Section:** CS2A
 - **Date:** December 10, 2026
-- **Pull request:** [\[Add PR link after opening PR\]](https://github.com/Juniezsa/CCC181-BUSLANEapp/pull/5)
+- **Pull request:** [\[PR link\]](https://github.com/Juniezsa/CCC181-BUSLANEapp/pull/5)
 
 ## 2. Requirements
 I wrote **17 functional requirements** (FR-01 to FR-17, including 4 setting-specific ★ requirements: FR-04, FR-06, FR-07, FR-11) and **5 non-functional requirements** (NFR-01 to NFR-05).
