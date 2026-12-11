@@ -13,6 +13,7 @@ A queue management system designed for Bus Passenger and Staff. It manages passe
 - [Personas](docs/week3/personas.md): the passenger and the conductor
 - [Week 3 report](docs/week3/report.md): first interface, self-review and usability test
 - [Week 4 report](docs/week4/report.md): PostgreSQL persistence, schema, migrations and validation
+- [Week 6 report](docs/week6/report.md): advanced SQL queries, concurrency, indexes and `/api/v1` REST API
 
 ## How to run BUSLANE
 
