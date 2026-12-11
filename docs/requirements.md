@@ -15,7 +15,7 @@
 | FR-03 | A staff member can mark a waiting or called passenger as Boarded with one tap. | Must | **Yes** | Built (Week 3) |
 | FR-04 ★ | A staff member can notify all waiting passengers of a bus that boarding is starting soon, and the passenger sees the announcement on their ticket. | Must | **Yes** | Built (Week 3) |
 | FR-05 | A staff member can call the next waiting passenger. | Must | **Yes** | Built (Week 3) |
-| FR-06 ★ | A staff member can set the bus status (arriving, boarding, en route). | Should | **Yes** | Later |
+| FR-06 ★ | A staff member can set the bus status (arriving, boarding, en route). | Should | **Yes** | Built (Week 6) |
 | FR-07 ★ | A senior citizen or person with a disability can join the priority lane and is boarded first. | Must | **Yes** | Built (Week 3) |
 | FR-08 | A staff member can see how many passengers have boarded and how many seats are left on a bus. | Must | **Yes** | Built (Week 3) |
 | FR-09 | A passenger can leave the queue before being called. | Must | **Yes** | Built (Week 3) |
@@ -27,6 +27,8 @@
 | FR-15 | A passenger can see the queue list of all tickets for a bus and their place in line. | Must | **Yes** | Built (Week 3) |
 | FR-16 | A passenger can see all the tickets they have created. | Must | **Yes** | Built (Week 4) |
 | FR-17 | A staff member can filter the dashboard by From, To, bus type, stops and Boarded or Waiting. | Should | No | Built (Week 3) |
+| FR-18 ★ | A staff member can view a Reports page showing daily ticket summaries, today's activity per bus service (including buses with zero tickets), and seat utilization per bus per day. | Should | **Yes** | Built (Week 6) |
+| FR-19 | External clients (such as a Flutter app) can list services, locations, schedules, and tickets, and join, update, call-next, or delete tickets via a JSON REST API at `/api/v1`. | Must | **Yes** | Built (Week 6) |
 
 ## Non-functional requirements
 

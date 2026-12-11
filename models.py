@@ -99,7 +99,7 @@ class Ticket(db.Model):
     __tablename__ = "tickets"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    passenger_id: Mapped[int] = mapped_column(ForeignKey("passengers.id", ondelete="RESTRICT"))
+    passenger_id: Mapped[int] = mapped_column(ForeignKey("passengers.id", ondelete="RESTRICT"), index=True)
     service_id: Mapped[int] = mapped_column(ForeignKey("services.id", ondelete="RESTRICT"))
     origin_id: Mapped[int] = mapped_column(ForeignKey("locations.id", ondelete="RESTRICT"))
     destination_id: Mapped[int] = mapped_column(ForeignKey("locations.id", ondelete="RESTRICT"))
@@ -139,5 +139,14 @@ class Ticket(db.Model):
             "passenger_id", "service_id", "origin_id", "destination_id",
             unique=True,
             postgresql_where=text("status IN ('waiting', 'called')"),
+        ),
+        Index(
+         "ix_tickets_waiting",
+         "service_id", "created_at", "id",
+         postgresql_where=text("status = 'waiting'"),
+        ),
+        Index(
+            "ix_tickets_created_at", 
+            "created_at"
         ),
     )

@@ -35,9 +35,9 @@
       <div class="ticket-notice rounded-3 p-3 small">
         <p id="position-text" class="mb-1">
           <strong>Position:</strong>
-          {% if ticket.status == 'waiting' %}
-            {% if ahead == 0 %}You're next!
-            {% else %}{{ position|ordinal }} in line · {{ ahead }} {{ 'person' if ahead == 1 else 'people' }} ahead
+          {% if ticket.status == 'waiting' and position %}
+            {% if position == 1 %}You're next! (1 of {{ in_line }} in line)
+            {% else %}You are number {{ position }} of {{ in_line }} in line
             {% endif %}
           {% else %}
             {{ ticket.status|capitalize }}
@@ -184,13 +184,12 @@
 
       const pos = document.getElementById("position-text");
       let text;
-      if (data.status !== "waiting") {
+      if (data.status !== "waiting" || !data.position) {
         text = data.status.charAt(0).toUpperCase() + data.status.slice(1);
-      } else if (data.ahead === 0) {
-        text = "You're next!";
+      } else if (data.position === 1) {
+        text = "You're next! (1 of " + data.in_line + " in line)";
       } else {
-        text = ordinal(data.ahead + 1) + " in line · " + data.ahead + " " +
-               (data.ahead === 1 ? "person" : "people") + " ahead";
+        text = "You are number " + data.position + " of " + data.in_line + " in line";
       }
       pos.innerHTML = "<strong>Position:</strong> ";
       pos.append(text);

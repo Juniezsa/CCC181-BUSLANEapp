@@ -13,6 +13,8 @@ from flask import Flask, abort, flash, redirect, render_template, request, sessi
 from flask_migrate import Migrate
 from sqlalchemy import and_, case, func, or_
 from sqlalchemy.exc import IntegrityError
+from queries import (bus_utilization, call_next as call_next_ticket, waiting_list, queue_position, services_today, daily_summary)
+from api import api
 
 from models import BoardingSchedule, Location, Passenger, Service, Ticket, db
 
@@ -25,6 +27,7 @@ app.config["SQLALCHEMY_ECHO"] = os.environ.get("SQLALCHEMY_ECHO") == "1"
 
 db.init_app(app)
 migrate = Migrate(app, db)
+app.register_blueprint(api)
 PH_TIME = timezone(timedelta(hours=8))  # Philippine time has no daylight saving
 
 
@@ -91,32 +94,6 @@ def active_services():
 
 def all_locations():
     return db.session.scalars(db.select(Location.name).order_by(Location.id)).all()
-
-
-def people_ahead(t):
-    """Count tickets still waiting for the same service that are ahead of t."""
-    if t.status != "waiting":
-        return 0
-    earlier = or_(
-        Ticket.created_at < t.created_at,
-        and_(Ticket.created_at == t.created_at, Ticket.id < t.id),
-    )
-    if t.is_priority:
-        ahead_rule = and_(Ticket.passenger_type.in_(PRIORITY_TYPES), earlier)
-    else:
-        ahead_rule = or_(Ticket.passenger_type.in_(PRIORITY_TYPES), earlier)
-
-    stmt = (
-        db.select(func.count())
-        .select_from(Ticket)
-        .where(
-            Ticket.service_id == t.service_id,
-            Ticket.status == "waiting",
-            ahead_rule,
-        )
-    )
-    return db.session.scalar(stmt)
-
 
 def schedule_for(t):
     """Find the boarding schedule matching a ticket's service and route, if any."""
@@ -218,14 +195,13 @@ def ordinal(n):
 @app.get("/queue/<int:ticket_id>")
 def ticket(ticket_id):
     t = db.get_or_404(Ticket, ticket_id)
-    ahead = people_ahead(t)
-    position = ahead + 1 if t.status == "waiting" else 0
+    position, in_line = queue_position(t.id)
     return render_template(
         "ticket.html",
         ticket=t,
         service=t.service,
-        ahead=ahead,
         position=position,
+        in_line=in_line,
         est=est_boarding(t),
         schedule=schedule_for(t),
     )
@@ -233,9 +209,11 @@ def ticket(ticket_id):
 @app.get("/queue/<int:ticket_id>/status.json")
 def ticket_status(ticket_id):
     t = db.get_or_404(Ticket, ticket_id)
+    position, in_line = queue_position(t.id)
     return {
         "status": t.status,
-        "ahead": people_ahead(t),
+        "position": position,
+        "in_line": in_line,
         "updated": local_time(t.updated_at),
         "notified": local_time(t.notified_at),
         "est": est_boarding(t),
@@ -277,12 +255,15 @@ def my_tickets():
                 .order_by(open_first, Ticket.id)
             ).all()
             for t in tickets:
+                position, in_line = queue_position(t.id)
                 rows.append({
                     "ticket": t,
                     "service": t.service,
-                    "ahead": people_ahead(t) if t.status == "waiting" else None,
+                    "position": position,
+                    "in_line": in_line,
                     "est": est_boarding(t),
                 })
+
     return render_template(
         "my_tickets.html",
         phone=phone,
@@ -448,29 +429,15 @@ def staff_dashboard():
     view = args.get("view", "queue")
     q = args.get("q", "").strip()
 
-    base_stmt = trip_tickets_stmt(args)
-    all_trip = db.session.scalars(base_stmt).all()
+    shown = waiting_list(
+        service_id=service.id if service else None,
+        origin=args.get("origin"),
+        destination=args.get("destination"),
+        view=view,
+        q=q,
+    )
 
-    status_order = case((Ticket.status == "called", 0), else_=1)
-    prio_order = case((Ticket.passenger_type.in_(PRIORITY_TYPES), 0), else_=1)
-
-    stmt = base_stmt
-    if view == "boarded":
-        stmt = stmt.where(Ticket.status == "on-board").order_by(Ticket.created_at, Ticket.id)
-    else:
-        wanted = ("waiting",) if view == "waiting" else ("waiting", "called")
-        stmt = stmt.where(Ticket.status.in_(wanted)).order_by(
-            status_order, prio_order, Ticket.created_at, Ticket.id
-        )
-
-    if q:
-        stmt = stmt.join(Ticket.passenger)
-        if q.isdigit():
-            stmt = stmt.where(or_(Passenger.name.ilike(f"%{q}%"), Ticket.id == int(q)))
-        else:
-            stmt = stmt.where(Passenger.name.ilike(f"%{q}%"))
-
-    shown = db.session.scalars(stmt).all()
+    all_trip = db.session.scalars(trip_tickets_stmt(args)).all()
 
     def link(name):
         a = {k: v for k, v in args.items() if k != "view"}
@@ -503,23 +470,16 @@ def staff_dashboard():
 
 @app.post("/staff/call-next")
 def staff_call_next():
-    args, _ = dashboard_args(request.form)
-    prio_order = case((Ticket.passenger_type.in_(PRIORITY_TYPES), 0), else_=1)
-    stmt = (
-        trip_tickets_stmt(args)
-        .where(Ticket.status == "waiting")
-        .order_by(prio_order, Ticket.created_at, Ticket.id)
-        .limit(1)
-    )
-    t = db.session.scalar(stmt)
-    if t:
-        t.status = "called"
-        t.called_at = func.now()
-        t.updated_at = func.now()
-        db.session.commit()
-        flash(f"Ticket #{t.id} called.", "info")
+    args, service = dashboard_args(request.form)
+    t = call_next_ticket(
+        service.id,
+        origin=args.get("origin"),
+        destination=args.get("destination"),
+    ) if service else None
+    if t is None:
+        flash("No one is waiting for that bus.", "warning")
     else:
-        flash("No one is waiting.", "warning")
+        flash(f"Ticket #{t.id} called.", "info")
     return redirect(url_for("staff_dashboard", **args))
 
 @app.post("/staff/notify-all")
@@ -578,6 +538,15 @@ def delete_ticket(ticket_id):
     flash(f"Ticket #{ticket_id} was deleted.", "warning")
     args, _ = dashboard_args(request.form)
     return redirect(url_for("staff_dashboard", **args))
+
+@app.get("/staff/reports")
+def staff_reports():
+    return render_template(
+        "reports.html",
+        days=daily_summary(),
+        services=services_today(),
+        utilization=bus_utilization(),
+    )
 
 # Manage Services & Boarding Schedules
 @app.get("/staff/services")

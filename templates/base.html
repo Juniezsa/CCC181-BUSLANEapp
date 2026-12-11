@@ -47,6 +47,10 @@
             {% if request.endpoint == 'services_list' %}aria-current="page"{% endif %}
             href="{{ url_for('services_list') }}">Manage Services
           </a>
+          <a class="nav-link buslane-staff {% if request.endpoint == 'staff_reports' %}active{% endif %}"
+            {% if request.endpoint == 'staff_reports' %}aria-current="page"{% endif %}
+            href="{{ url_for('staff_reports') }}">Reports
+          </a>
         </div>
       </div>
     </div>
