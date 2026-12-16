@@ -201,7 +201,34 @@ def my_ticket_ids():
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    services = active_services()
+    board_rows = []
+    total_waiting = 0
+    for s in services:
+        waiting_cnt = db.session.scalar(
+            db.select(func.count()).select_from(Ticket)
+            .where(Ticket.service_id == s.id, Ticket.status == "waiting")
+        ) or 0
+        boarded_cnt = db.session.scalar(
+            db.select(func.count()).select_from(Ticket)
+            .where(Ticket.service_id == s.id, Ticket.status == "on-board")
+        ) or 0
+        total_waiting += waiting_cnt
+        seats_left = max(s.capacity - boarded_cnt, 0)
+        fill_dots = min(5, round(5 * boarded_cnt / s.capacity)) if s.capacity else 0
+        board_rows.append({
+            "service": s,
+            "waiting": waiting_cnt,
+            "boarded": boarded_cnt,
+            "seats_left": seats_left,
+            "fill_dots": fill_dots,
+        })
+    return render_template(
+        "index.html",
+        board_rows=board_rows,
+        total_waiting=total_waiting,
+        service_count=len(services),
+    )
 
 #Ticket
 @app.template_filter("ordinal")
