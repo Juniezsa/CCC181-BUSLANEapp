@@ -7,22 +7,10 @@
                 'no-show': 'danger'} %}
 
 <h1 class="h2 fw-bold">My tickets</h1>
-<p class="mb-3">Every ticket joined with the same phone number shows here, including
-  tickets you booked for someone who has no phone.</p>
+<p class="mb-4">Only tickets created on this device are shown here, including tickets you
+  booked for companions. For passenger privacy, tickets cannot be searched by mobile number.</p>
 
-<form method="get" action="{{ url_for('my_tickets') }}" class="mb-4" novalidate>
-  <label for="phone" class="form-label">Phone number</label>
-  <div class="input-group">
-    <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel-national"
-           placeholder="09XXXXXXXXX" required value="{{ phone }}" maxlength="11" pattern="09[0-9]{9}"
-           {% if error %}aria-describedby="phone-error" aria-invalid="true"{% endif %}
-           class="form-control {{ 'is-invalid' if error }}">
-    <button class="btn btn-dark" type="submit">Show my tickets</button>
-  </div>
-  {% if error %}<div id="phone-error" class="invalid-feedback d-block">{{ error }}</div>{% endif %}
-</form>
-
-{% if searched and rows %}
+{% if rows %}
 <div class="row g-3" aria-live="polite">
   {% for r in rows %}
   {% set t = r.ticket %}
@@ -32,7 +20,7 @@
       <div class="card-body">
         <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
           <div>
-            <h2 class="h4 fw-bold mb-0"># {{ t.id }}</h2>
+            <h2 class="h4 fw-bold mb-0"># {{ t.queue_number }}</h2>
             <div class="fw-semibold">{{ t.passenger.name }}</div>
           </div>
           <span class="js-status badge rounded-pill text-uppercase px-3 text-bg-{{ badge.get(t.status, 'secondary') }}">{{ t.status }}</span>
@@ -50,7 +38,7 @@
         </p>
 
         <a class="btn btn-dark w-100" href="{{ url_for('ticket', ticket_id=t.id) }}"
-           aria-label="View ticket {{ t.id }} for {{ t.passenger.name }}">View ticket</a>
+           aria-label="View ticket {{ t.queue_number }} for {{ t.passenger.name }}">View ticket</a>
       </div>
     </div>
   </div>
@@ -58,16 +46,52 @@
 </div>
 
 <div class="d-flex flex-wrap gap-2 mt-4">
-  <a class="btn btn-outline-dark" href="{{ url_for('join_form', phone=phone, another=1) }}">Add another passenger</a>
-  <form method="post" action="{{ url_for('my_tickets_clear') }}">
-    <button type="submit" class="btn btn-outline-dark">Not my phone? Clear</button>
+  <button type="button" class="btn btn-outline-dark"
+          data-bs-toggle="modal" data-bs-target="#addPassengerModal">
+    Add another passenger
+  </button>
+  <form method="post" action="{{ url_for('my_tickets_clear') }}"
+        data-confirm="Clear saved tickets from this device?">
+    <button type="submit" class="btn btn-outline-dark">Clear tickets on this device</button>
   </form>
 </div>
 
-{% elif searched %}
+<div class="modal fade" id="addPassengerModal" tabindex="-1"
+     aria-labelledby="addPassengerModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h5 fw-bold" id="addPassengerModalLabel">Add another passenger</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body d-grid gap-2">
+        <a class="btn btn-dark text-start" href="{{ url_for('join_form', prefill='trip') }}">
+          <div class="fw-bold">Same trip (prefilled)</div>
+          <div class="small opacity-75">Prefills From, To, Bus, Stops, and Phone number</div>
+        </a>
+
+        {% if finished %}
+        <hr class="my-1">
+        <div class="small fw-semibold text-body-secondary">Or duplicate a finished ticket:</div>
+        {% for ft in finished %}
+        <a class="btn btn-outline-dark text-start" href="{{ url_for('join_form', duplicate=ft.id) }}">
+          <div class="fw-bold">#{{ ft.queue_number }} · {{ ft.passenger.name }} ({{ ft.status }})</div>
+          <div class="small">{{ ft.origin.name }} to {{ ft.destination.name }} · {{ ft.service.bus_type }} | {{ ft.service.trips }}</div>
+        </a>
+        {% endfor %}
+        {% endif %}
+
+        <hr class="my-1">
+        <a class="btn btn-outline-secondary" href="{{ url_for('join_form') }}">Start with a blank form</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% else %}
 <div class="alert alert-light border text-center">
-  No tickets found for {{ phone }}.
-  <a href="{{ url_for('join_form', phone=phone) }}">Join the queue</a> to get one.
+  <p class="mb-2">You haven't joined any bus queue on this device yet.</p>
+  <a class="btn btn-dark" href="{{ url_for('join_form') }}">Join the queue</a>
 </div>
 {% endif %}
 {% endblock %}
@@ -107,7 +131,7 @@
         setText(status, data.status);
         status.className = "js-status badge rounded-pill text-uppercase px-3 text-bg-" +
                            (BADGE[data.status] || "secondary");
-        setText(card.querySelector(".js-position"), positionText(data), setText(card.querySelector(".js-position"), positionText(data)));
+        setText(card.querySelector(".js-position"), positionText(data));
       } catch (err) {
         console.warn("Could not refresh a ticket", err);
       }

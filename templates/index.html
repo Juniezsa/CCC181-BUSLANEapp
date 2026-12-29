@@ -1,9 +1,88 @@
 {% extends "base.html" %}
+{% block title %}BUSLANE · Peak Season Bus Queue{% endblock %}
 
 {% block content %}
-  <div class="text-center py-5">
-    <h1 class="display-4">BUSLANE</h1>
-    <p class="lead">Join the bus queue from anywhere in just a few taps, on your phone or computer.</p>
-    <a class="btn btn-primary btn-lg" href="{{ url_for('join_form') }}">Join the queue</a>
+<section class="hero-section py-4 py-lg-5">
+  <div class="row align-items-center g-4 g-lg-5">
+    <div class="col-12 col-lg-6">
+      <div class="hero-eyebrow mb-3">
+        <span class="hero-dot" aria-hidden="true"></span>
+        BUS TERMINAL QUEUE · PEAK SEASON READY
+      </div>
+
+      <h1 class="hero-title mb-3">
+        Board your bus without <span class="hero-accent">standing in line.</span>
+      </h1>
+
+      <p class="hero-lead mb-4">
+        BUSLANE lets passengers reserve a place in the terminal queue before leaving home—tracking live queue position, remaining seats, and priority boarding for senior citizens and PWDs.
+      </p>
+
+      <div class="d-flex flex-wrap gap-3 mb-5">
+        <a class="btn btn-dark btn-lg px-4 rounded-3" href="{{ url_for('join_form') }}">Join the Queue</a>
+        <a class="btn btn-hero-outline btn-lg px-4 rounded-3" href="{{ url_for('my_tickets') }}">View My Tickets</a>
+      </div>
+
+      <div class="row g-3 pt-2">
+        <div class="col-4">
+          <div class="hero-metric-val">{{ service_count }} Bus Types</div>
+          <div class="hero-metric-lbl">Active services</div>
+        </div>
+        <div class="col-4">
+          <div class="hero-metric-val">{{ total_waiting }} Waiting</div>
+          <div class="hero-metric-lbl">Live in queue</div>
+        </div>
+        <div class="col-4">
+          <div class="hero-metric-val">Priority First</div>
+          <div class="hero-metric-lbl">Senior &amp; PWD lane</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+      <div class="hero-board p-4">
+        <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+          <div>
+            <div class="board-kicker">LIVE TERMINAL BOARD · REAL-TIME</div>
+            <h2 class="h5 fw-bold text-white mb-0">Active Bus Queues · Today</h2>
+          </div>
+          <span class="board-status-pill">Live · Active</span>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <span class="board-chip board-chip-accent">Priority Lane: Enabled</span>
+          <span class="board-chip">Refresh: 10s</span>
+          <span class="board-chip">Seats Tracked</span>
+        </div>
+
+        <div class="d-grid gap-2 mb-3">
+          {% for r in board_rows %}
+          <a class="board-row text-decoration-none"
+             href="{{ url_for('queue_board', service_id=r.service.id) }}">
+            <span class="board-type">{{ r.service.bus_type }}</span>
+            <span class="board-trip">{{ r.service.trips }}</span>
+            <span class="board-meta">
+              <span>{{ r.waiting }} waiting · {{ r.seats_left }} seats</span>
+              <span class="board-dots" aria-hidden="true">
+                {% for i in range(5) %}
+                  <span class="b-dot {{ 'is-on' if i < r.fill_dots }}"></span>
+                {% endfor %}
+              </span>
+            </span>
+          </a>
+          {% else %}
+          <div class="board-row">
+            <span class="board-trip text-secondary">No active bus services configured yet.</span>
+          </div>
+          {% endfor %}
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center board-footer pt-2">
+          <span>Priority passengers board first</span>
+          <span class="board-accent-text">Seats: Live</span>
+        </div>
+      </div>
+    </div>
   </div>
+</section>
 {% endblock %}

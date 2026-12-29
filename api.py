@@ -9,7 +9,7 @@ from werkzeug.exceptions import HTTPException
 
 from models import (BoardingSchedule, Location, PRIORITY_TYPES, Passenger,
                     Service, Ticket, db)
-from queries import call_next, queue_position
+from queries import call_next, queue_position, next_queue_number
 
 api = Blueprint("api", __name__, url_prefix="/api/v1")
 
@@ -89,6 +89,7 @@ def ticket_json(t):
     position, in_line = queue_position(t.id)
     return {
         "id": t.id,
+        "queue_number": t.queue_number,
         "status": t.status,
         "passenger_name": t.passenger.name,
         "passenger_type": t.passenger_type,
@@ -222,7 +223,9 @@ def create_ticket():
     if passenger is None:
         passenger = Passenger(name=data["name"].strip(), phone=phone)
 
+    qnum = next_queue_number(data["service_id"], data["origin_id"], data["destination_id"])
     t = Ticket(
+        queue_number=qnum,
         passenger=passenger,
         service_id=data["service_id"],
         origin_id=data["origin_id"],

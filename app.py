@@ -1,4 +1,4 @@
-"""CCC181 Week 2: a "Hello, Flask" starter app.
+"""BUSLANE: Bus terminal queue management system.
 
 Run it with:
     flask --app app run --debug
@@ -11,9 +11,9 @@ from datetime import datetime, timedelta, timezone
 from dotenv import load_dotenv
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 from flask_migrate import Migrate
-from sqlalchemy import and_, case, func, or_
+from sqlalchemy import case, func
 from sqlalchemy.exc import IntegrityError
-from queries import (bus_utilization, call_next as call_next_ticket, waiting_list, queue_position, services_today, daily_summary)
+from queries import (bus_utilization, call_next as call_next_ticket, waiting_list, queue_position, services_today, daily_summary, next_queue_number)
 from api import api
 
 from models import BoardingSchedule, Location, Passenger, Service, Ticket, db
@@ -163,25 +163,72 @@ def trip_tickets_stmt(args):
         stmt = stmt.where(Ticket.destination_id == (loc.id if loc else -1))
     return stmt
 
-def prefill_for(phone, another=False):
-    passenger = db.session.scalar(db.select(Passenger).filter_by(phone=phone)) if phone else None
-    if passenger is None:
-        return {"phone": phone} if phone else {}
-    last = db.session.scalar(
-        db.select(Ticket).filter_by(passenger_id=passenger.id).order_by(Ticket.id.desc()))
+def prefill_trip():
+    ids = my_ticket_ids()
+    if not ids:
+        return {}
+    last = db.session.get(Ticket, ids[-1])
     if last is None:
-        return {"phone": phone, "name": passenger.name}
-    form = {"phone": phone,
-            "origin": last.origin.name, "destination": last.destination.name,
-            "bus_type": last.service.bus_type, "trips": last.service.trips}
-    if not another: 
-        form["name"] = passenger.name
-        form["passenger_type"] = last.passenger_type
-    return form
+        return {}
+    return {
+        "phone": last.passenger.phone,
+        "origin": last.origin.name,
+        "destination": last.destination.name,
+        "bus_type": last.service.bus_type,
+        "trips": last.service.trips,
+    }
+
+
+def prefill_duplicate(ticket_id):
+    # Only allow duplicating a finished ticket created on this device.
+    if ticket_id not in my_ticket_ids():
+        return {}
+    t = db.session.get(Ticket, ticket_id)
+    if t is None or t.status in ("waiting", "called"):
+        return {}
+    return {
+        "name": t.passenger.name,
+        "phone": t.passenger.phone,
+        "origin": t.origin.name,
+        "destination": t.destination.name,
+        "bus_type": t.service.bus_type,
+        "trips": t.service.trips,
+        "passenger_type": t.passenger_type,
+    }
+
+def my_ticket_ids():
+    return [i for i in session.get("ticket_ids", []) if isinstance(i, int)]
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    services = active_services()
+    board_rows = []
+    total_waiting = 0
+    for s in services:
+        waiting_cnt = db.session.scalar(
+            db.select(func.count()).select_from(Ticket)
+            .where(Ticket.service_id == s.id, Ticket.status == "waiting")
+        ) or 0
+        boarded_cnt = db.session.scalar(
+            db.select(func.count()).select_from(Ticket)
+            .where(Ticket.service_id == s.id, Ticket.status == "on-board")
+        ) or 0
+        total_waiting += waiting_cnt
+        seats_left = max(s.capacity - boarded_cnt, 0)
+        fill_dots = min(5, round(5 * boarded_cnt / s.capacity)) if s.capacity else 0
+        board_rows.append({
+            "service": s,
+            "waiting": waiting_cnt,
+            "boarded": boarded_cnt,
+            "seats_left": seats_left,
+            "fill_dots": fill_dots,
+        })
+    return render_template(
+        "index.html",
+        board_rows=board_rows,
+        total_waiting=total_waiting,
+        service_count=len(services),
+    )
 
 #Ticket
 @app.template_filter("ordinal")
@@ -228,54 +275,40 @@ def leave_queue(ticket_id):
     t.status = "left"  # soft delete: the row stays for reports
     t.updated_at = func.now()
     db.session.commit()
-    flash(f"You left the queue. Ticket #{ticket_id} is cancelled.", "info")
+    flash(f"You left the queue. Ticket #{t.queue_number} is cancelled.", "info")
     return redirect(url_for("index"))
 
 #My ticket (passenger will beable to see the ticket they have created)
 @app.get("/my-tickets")
 def my_tickets():
-    submitted = "phone" in request.args
-    if submitted:
-        phone = re.sub(r"[\s-]", "", request.args.get("phone", ""))
-    else:
-        phone = session.get("phone", "")
-
-    error = None
+    ids = my_ticket_ids()
     rows = []
-    if submitted and not re.fullmatch(r"09\d{9}", phone):
-        error = "Enter an 11-digit mobile number starting with 09."
-    elif phone:
-        session["phone"] = phone
-        passenger = db.session.scalar(db.select(Passenger).filter_by(phone=phone))
-        if passenger:
-            open_first = case((Ticket.status.in_(["waiting", "called"]), 0), else_=1)
-            tickets = db.session.scalars(
-                db.select(Ticket)
-                .filter_by(passenger_id=passenger.id)
-                .order_by(open_first, Ticket.id)
-            ).all()
-            for t in tickets:
-                position, in_line = queue_position(t.id)
-                rows.append({
-                    "ticket": t,
-                    "service": t.service,
-                    "position": position,
-                    "in_line": in_line,
-                    "est": est_boarding(t),
-                })
-
-    return render_template(
-        "my_tickets.html",
-        phone=phone,
-        error=error,
-        rows=rows,
-        searched=bool(phone) and error is None,
-    )
+    if ids:
+        open_first = case((Ticket.status.in_(["waiting", "called"]), 0), else_=1)
+        tickets = db.session.scalars(
+            db.select(Ticket)
+            .where(Ticket.id.in_(ids))
+            .order_by(open_first, Ticket.id.desc())
+        ).all()
+        for t in tickets:
+            position, in_line = queue_position(t.id)
+            rows.append({
+                "ticket": t,
+                "service": t.service,
+                "position": position,
+                "in_line": in_line,
+                "est": est_boarding(t),
+            })
+    finished = [r["ticket"] for r in rows if r["ticket"].status not in ("waiting", "called")]
+    return render_template("my_tickets.html", rows=rows, finished=finished)
 
 @app.post("/my-tickets/clear")
 def my_tickets_clear():
+    session.pop("ticket_ids", None)
     session.pop("phone", None)
+    flash("Cleared saved tickets from this device.", "info")
     return redirect(url_for("my_tickets"))
+
 
 # Queue (passenger will be able to see who is ahead of them)
 @app.get("/queue")
@@ -312,10 +345,10 @@ def queue_board():
 
     seats_left = max(service.capacity - boarded, 0)
     open_seats = max(seats_left - len(called), 0)
-    phone = session.get("phone")
+    mine_ids = set(my_ticket_ids())
 
     def is_mine(t):
-        return bool(phone) and t.passenger.phone == phone
+        return t.id in mine_ids
 
     rows = [
         {"ticket": t, "called": True, "position": None, "past_cutoff": False,
@@ -361,9 +394,14 @@ def queue_board():
 #join Form
 @app.get("/join")
 def join_form():
-    phone = request.args.get("phone") or session.get("phone", "")
-    another = request.args.get("another") == "1"
-    return render_template("join.html", form=prefill_for(phone, another), **form_options())
+    dup_id = request.args.get("duplicate", type=int)
+    if dup_id:
+        form = prefill_duplicate(dup_id)
+    elif request.args.get("prefill") == "trip":
+        form = prefill_trip()
+    else:
+        form = {}  # Clicking "Join Queue" always opens a blank form
+    return render_template("join.html", form=form, **form_options())
 
 @app.post("/join")
 def join():
@@ -408,8 +446,9 @@ def join():
     passenger = db.session.scalar(db.select(Passenger).filter_by(phone=phone))
     if passenger is None:
         passenger = Passenger(name=name, phone=phone)
-    ticket = Ticket(passenger=passenger, service=service, origin=origin,
-                    destination=destination, passenger_type=passenger_type)
+    qnum = next_queue_number(service.id, origin.id, destination.id)
+    ticket = Ticket(queue_number=qnum, passenger=passenger, service=service,
+                    origin=origin, destination=destination, passenger_type=passenger_type)
     db.session.add(ticket)
     try:
         db.session.commit()
@@ -418,8 +457,12 @@ def join():
         flash("Something went wrong saving your ticket. You may already have an open ticket for this trip.", "danger")
         return render_template("join.html", form=form, errors={}, **form_options()), 409
 
-    session["phone"] = phone
-    flash(f"You joined the queue. Your ticket is #{ticket.id}.", "success")
+    ids = my_ticket_ids()
+    if ticket.id not in ids:
+        ids.append(ticket.id)
+    session["ticket_ids"] = ids
+    session.permanent = True
+    flash(f"You joined the queue. Your ticket is #{ticket.queue_number}.", "success")
     return redirect(url_for("ticket", ticket_id=ticket.id))
 
 #Staff Dashboard
@@ -479,7 +522,7 @@ def staff_call_next():
     if t is None:
         flash("No one is waiting for that bus.", "warning")
     else:
-        flash(f"Ticket #{t.id} called.", "info")
+        flash(f"Ticket #{t.queue_number} called.", "info")
     return redirect(url_for("staff_dashboard", **args))
 
 @app.post("/staff/notify-all")
@@ -526,7 +569,7 @@ def staff_action(ticket_id, action):
         t.called_at = func.now()
     t.updated_at = func.now()
     db.session.commit()
-    flash(f"Ticket #{ticket_id} marked {new_status}.", "info")
+    flash(f"Ticket #{t.queue_number} marked {new_status}.", "info")
     args, _ = dashboard_args(request.form)
     return redirect(url_for("staff_dashboard", **args))
 
@@ -535,7 +578,7 @@ def delete_ticket(ticket_id):
     t = db.get_or_404(Ticket, ticket_id)
     db.session.delete(t)  # hard delete: the row is gone for good
     db.session.commit()
-    flash(f"Ticket #{ticket_id} was deleted.", "warning")
+    flash(f"Ticket #{t.queue_number} was deleted.", "warning")
     args, _ = dashboard_args(request.form)
     return redirect(url_for("staff_dashboard", **args))
 

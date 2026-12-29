@@ -34,6 +34,10 @@
   </div>
 </div>
 
+{% for s in services %}
+<form id="edit-service-{{ s.id }}" method="post" action="{{ url_for('service_edit', service_id=s.id) }}"></form>
+{% endfor %}
+
 <div class="table-responsive mb-5">
   <table class="table table-bordered align-middle">
     <caption class="visually-hidden">All bus services</caption>
@@ -41,50 +45,46 @@
       <tr>
         <th scope="col">Bus Type</th>
         <th scope="col">Stops</th>
-        <th scope="col">Seats</th>
-        <th scope="col">Active</th>
-        <th scope="col">Tickets</th>
-        <th scope="col">Actions</th>
+        <th scope="col" style="width: 110px;">Seats</th>
+        <th scope="col" class="text-center" style="width: 100px;">Active</th>
+        <th scope="col" class="text-center" style="width: 90px;">Tickets</th>
+        <th scope="col" class="text-center" style="width: 170px;">Actions</th>
       </tr>
     </thead>
     <tbody>
       {% for s in services %}
       <tr>
-        <td colspan="4">
-          <form method="post" action="{{ url_for('service_edit', service_id=s.id) }}" class="row g-2 align-items-center">
-            <div class="col-12 col-md-4">
-              <select name="bus_type" class="form-select form-select-sm" aria-label="Bus type for service {{ s.id }}">
-                {% for b in bus_kinds %}
-                  <option value="{{ b }}" {% if s.bus_type == b %}selected{% endif %}>{{ b }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div class="col-12 col-md-4">
-              <select name="trips" class="form-select form-select-sm" aria-label="Stops for service {{ s.id }}">
-                {% for t in stop_types %}
-                  <option value="{{ t }}" {% if s.trips == t %}selected{% endif %}>{{ t }}</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div class="col-6 col-md-2">
-              <input name="capacity" type="number" min="1" value="{{ s.capacity }}"
-                     class="form-control form-control-sm" aria-label="Seats for service {{ s.id }}" required>
-            </div>
-            <div class="col-6 col-md-2">
-              <div class="form-check">
-                <input id="active-{{ s.id }}" name="is_active" type="checkbox" class="form-check-input"
-                       {% if s.is_active %}checked{% endif %}>
-                <label for="active-{{ s.id }}" class="form-check-label small">Active</label>
-              </div>
-            </div>
-            <div class="col-12">
-              <button type="submit" class="btn btn-sm btn-dark">Save changes</button>
-            </div>
-          </form>
+        <td>
+          <select name="bus_type" form="edit-service-{{ s.id }}" class="form-select form-select-sm"
+                  aria-label="Bus type for service {{ s.id }}">
+            {% for b in bus_kinds %}
+              <option value="{{ b }}" {% if s.bus_type == b %}selected{% endif %}>{{ b }}</option>
+            {% endfor %}
+          </select>
+        </td>
+        <td>
+          <select name="trips" form="edit-service-{{ s.id }}" class="form-select form-select-sm"
+                  aria-label="Stops for service {{ s.id }}">
+            {% for t in stop_types %}
+              <option value="{{ t }}" {% if s.trips == t %}selected{% endif %}>{{ t }}</option>
+            {% endfor %}
+          </select>
+        </td>
+        <td>
+          <input name="capacity" form="edit-service-{{ s.id }}" type="number" min="1" value="{{ s.capacity }}"
+                 class="form-control form-control-sm" aria-label="Seats for service {{ s.id }}" required>
+        </td>
+        <td class="text-center">
+          <div class="form-check d-inline-flex align-items-center gap-1 mb-0">
+            <input id="active-{{ s.id }}" name="is_active" form="edit-service-{{ s.id }}" type="checkbox"
+                   class="form-check-input mt-0" {% if s.is_active %}checked{% endif %}>
+            <label for="active-{{ s.id }}" class="form-check-label small">Active</label>
+          </div>
         </td>
         <td class="text-center fw-bold">{{ s.tickets|length }}</td>
-        <td class="text-nowrap">
-          <form method="post" action="{{ url_for('service_delete', service_id=s.id) }}"
+        <td class="text-center text-nowrap">
+          <button type="submit" form="edit-service-{{ s.id }}" class="btn btn-sm btn-dark">Save</button>
+          <form method="post" class="d-inline" action="{{ url_for('service_delete', service_id=s.id) }}"
                 data-confirm="Delete {{ s.bus_type }} | {{ s.trips }}? This cannot be undone.">
             <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
           </form>
